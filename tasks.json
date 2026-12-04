@@ -1,1 +1,41 @@
-[]
+[
+  {
+    "id": "DFPY01",
+    "intern_id": "DFE002",
+    "task_type": "Individual Work",
+    "department": "Python Development",
+    "title": "inms",
+    "description": "do the management",
+    "start_date": "2026-12-03",
+    "deadline": "2026-12-10",
+    "priority": "High",
+    "status": "Completed",
+    "intern_status": "Completed",
+    "mentor_status": "Start",
+    "mentor_pending_status": null,
+    "mentor_pending": false,
+    "created_by_role": "admin",
+    "assigned_mentor": "",
+    "parent_task_id": null,
+    "parent_task_title": "",
+    "assigned_intern_ids": [
+      "DFE002"
+    ],
+    "assigned_names": [
+      "subash"
+    ],
+    "completed_at": "2026-12-03",
+    "intern_files": [
+      {
+        "filename": "DesFlyer-DocControl-logo.png",
+        "stored_name": "DFPY01_DFE002_58beb2e009fc_DesFlyer-DocControl-logo.png",
+        "id": "1ea7c4f621c6420da4d04326f41d4ce2",
+        "task_id": "DFPY01",
+        "intern_id": "DFE002",
+        "intern_name": "subash",
+        "uploaded_at": "2026-12-03T13:21:51+05:30",
+        "sent_to_admin": true
+      }
+    ]
+  }
+]

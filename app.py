@@ -1,5 +1,5 @@
-import calendar
 import json
+import os
 import re
 import zipfile
 from io import BytesIO
@@ -9,16 +9,17 @@ from typing import Any
 from uuid import uuid4
 from xml.sax.saxutils import escape
 
-from flask import Flask, flash, redirect, render_template, request, send_file, session, url_for
+from flask import Flask, abort, flash, redirect, render_template, request, send_file, session, url_for
 from werkzeug.utils import secure_filename
 import hashlib
 import secrets
+import hmac
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 app = Flask(__name__)
-app.secret_key = "internship-tracker-development-key-change-me"
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
 
 BASE_DIR = Path(__file__).resolve().parent
 UPLOADS_DIR = BASE_DIR / "uploads"
@@ -94,19 +95,6 @@ def request_entity_too_large(error):
     return redirect(url_for("intern_dashboard"))
 
 
-def calculate_end_date(joining_date, duration_months):
-    joining = date.fromisoformat(joining_date)
-    month_index = joining.month - 1 + int(duration_months)
-    year = joining.year + month_index // 12
-    month = month_index % 12 + 1
-    day = min(joining.day, calendar.monthrange(year, month)[1])
-    return date(year, month, day).isoformat()
-
-
-def calculate_intern_status(end_date):
-    return "Active Intern" if date.today().isoformat() <= end_date else "Past Employee"
-
-
 def load_json(path):
     if not path.exists():
         path.write_text("[]", encoding="utf-8")
@@ -118,8 +106,51 @@ def load_json(path):
         return []
 
 
+@app.before_request
+def protect_state_changes():
+    if request.method != "POST":
+        return
+    expected = session.get("_csrf_token")
+    supplied = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token")
+    if not expected or not supplied or not hmac.compare_digest(expected, supplied):
+        abort(400, description="Invalid or missing CSRF token.")
+
+
+@app.context_processor
+def csrf_template_helper():
+    def csrf_token():
+        token = session.get("_csrf_token")
+        if not token:
+            token = secrets.token_urlsafe(32)
+            session["_csrf_token"] = token
+        return token
+    return {"csrf_token": csrf_token}
+
+
 def save_json(path, value):
     path.write_text(json.dumps(value, indent=2), encoding="utf-8")
+
+
+def employment_status(employee):
+    """Return the canonical Active/Inactive status, including legacy records."""
+    status = str(employee.get("employment_status", "")).strip().casefold()
+    if status in {"active", "active employee", "active intern"}:
+        return "Active"
+    if status in {"inactive", "inactive employee", "inactive intern", "past employee"}:
+        return "Inactive"
+    end_date = employee.get("end_date", "")
+    try:
+        return "Inactive" if end_date and date.fromisoformat(end_date) < date.today() else "Active"
+    except (TypeError, ValueError):
+        return "Active"
+
+
+def valid_iso_date(value):
+    try:
+        date.fromisoformat(str(value))
+        return True
+    except (TypeError, ValueError):
+        return False
 
 
 def next_profile_id(prefix, records):
@@ -340,7 +371,7 @@ def task_intern_files(task, tasks, interns, user=None):
         for record in related_task.get("intern_files", []) or []:
             if user.get("role") == "intern" and record.get("intern_id") != user.get("intern_id"):
                 continue
-            if user.get("role") == "admin" and not record.get("sent_to_admin"):
+            if user.get("role") == "admin" and not record.get("sent_to_admin", True):
                 continue
             if user.get("role") == "mentor":
                 if not mentor_can_access_task(user, related_task, interns):
@@ -363,6 +394,20 @@ def set_completed_timestamp(task, status):
         task.pop("completed_at", None)
 
 
+def aggregate_employee_task_status(task):
+    assigned_ids = task.get("assigned_intern_ids") or [task.get("intern_id")]
+    statuses = task.get("employee_statuses") or {}
+    values = [normalize_task_status(statuses.get(employee_id, "Start"))
+              for employee_id in assigned_ids if employee_id]
+    if values and all(status == "Completed" for status in values):
+        return "Completed"
+    if any(status in {"Completed", "In Progress"} for status in values):
+        return "In Progress"
+    if any(status == "Not Completed" for status in values):
+        return "Not Completed"
+    return "Start"
+
+
 def task_department(task, interns):
     if task.get("department"):
         return task.get("department")
@@ -377,14 +422,10 @@ def get_data():
     interns = load_json(INTERNS_FILE)
     changed = False
     for intern in interns:
-        duration = intern.get("duration_months")
-        if duration:
-            try:
-                intern["end_date"] = calculate_end_date(intern["joining_date"], int(duration))
-                intern["employment_status"] = calculate_intern_status(intern["end_date"])
-                changed = True
-            except (KeyError, TypeError, ValueError):
-                pass
+        normalized_status = employment_status(intern)
+        if intern.get("employment_status") != normalized_status:
+            intern["employment_status"] = normalized_status
+            changed = True
     if changed:
         save_json(INTERNS_FILE, interns)
     tasks = load_json(TASKS_FILE)
@@ -454,19 +495,21 @@ def normalize_task_status(value):
     return status if status in STATUSES else "Start"
 
 
-def task_status_for_role(task, role):
-    # Intern "MY TASKS" contains only Admin-created tasks, so its
-    # displayed status must come from the Admin task status.
+def task_status_for_role(task, role, employee_id=None):
     if role == "intern":
-        return normalize_task_status(task.get("status", "Start"))
+        employee_statuses = task.get("employee_statuses") or {}
+        if employee_id and employee_id in employee_statuses:
+            return normalize_task_status(employee_statuses[employee_id])
+        return normalize_task_status(task.get("intern_status", task.get("status", "Start")))
     if role == "mentor" and task.get("mentor_pending"):
         return normalize_task_status(task.get("mentor_pending_status", task.get("status", "Start")))
     return normalize_task_status(task.get("status", "Start"))
 
 
-def is_overdue(task):
+def is_overdue(task, status=None):
     try:
-        return normalize_task_status(task.get("status")) != "Completed" and date.fromisoformat(task["deadline"]) < date.today()
+        effective_status = normalize_task_status(status if status is not None else task.get("status"))
+        return effective_status != "Completed" and date.fromisoformat(task["deadline"]) < date.today()
     except (KeyError, TypeError, ValueError):
         return False
 
@@ -474,9 +517,9 @@ def is_overdue(task):
 def intern_summary(intern, tasks, role="admin"):
     # Intern "MY TASKS" must contain only tasks assigned by Admin.
     # Mentor-created subtasks are displayed separately in /intern/mentor-tasks.
-    assigned = [{**task, "overdue": is_overdue(task),
+    assigned = [{**task, "overdue": is_overdue(task, task_status_for_role(task, "intern", intern.get("id"))),
                  "deadline_display": format_task_date(task.get("deadline")),
-                 "view_status": task_status_for_role(task, role)} for task in tasks
+                 "view_status": task_status_for_role(task, "intern", intern.get("id"))} for task in tasks
                 if intern["id"] in task.get("assigned_intern_ids", [task.get("intern_id")])
                 and (
                     role != "intern"
@@ -508,11 +551,13 @@ def intern_summary(intern, tasks, role="admin"):
 def decorate_tasks(tasks, interns):
     names = {intern["id"]: intern["name"] for intern in interns}
     all_tasks = load_json(TASKS_FILE)
-    role = current_user().get("role") if current_user() else "admin"
+    user = current_user()
+    role = user.get("role") if user else "admin"
     decorated = []
     for task in tasks:
         assigned_ids = task.get("assigned_intern_ids") or [task.get("intern_id")]
         assigned_names = task.get("assigned_names") or [names.get(task.get("intern_id"), "Unknown intern")]
+        view_status = task_status_for_role(task, role, user.get("intern_id") if user else None)
         decorated.append({**task, "task_type": task.get("task_type", "Individual Work"),
                           "project_file": visible_project_file(task, role, all_tasks),
                           "intern_project_file": task.get("intern_project_file"),
@@ -523,8 +568,8 @@ def decorate_tasks(tasks, interns):
                           "intern_name": ", ".join(assigned_names),
                           "deadline_display": format_task_date(task.get("deadline")),
                           "department": task_department(task, interns),
-                          "overdue": is_overdue(task),
-                          "view_status": task_status_for_role(task, current_user().get("role") if current_user() else "admin"),
+                          "overdue": is_overdue(task, view_status),
+                          "view_status": view_status,
                           "mentor_pending": bool(task.get("mentor_pending")),
                           "pending_status": task.get("mentor_pending_status")})
     return decorated
@@ -565,12 +610,30 @@ def profile_name(user, interns, mentors):
 
 
 def current_user():
-    user = session.get("user")
-    return user if isinstance(user, dict) else {}
+    session_user = session.get("user")
+    if not isinstance(session_user, dict):
+        return {}
+    user = next((item for item in load_json(USERS_FILE)
+                 if item.get("id") == session_user.get("id")), None)
+    if (not user or user.get("role") not in {"admin", "intern"}
+            or user.get("role") != session_user.get("role")):
+        session.pop("user", None)
+        return {}
+    if user.get("role") == "intern":
+        employee_id = user.get("intern_id")
+        employee = next((item for item in load_json(INTERNS_FILE)
+                         if item.get("id") == employee_id), None)
+        if not employee or employment_status(employee) != "Active":
+            session.pop("user", None)
+            return {}
+        if session_user.get("intern_id") != employee_id:
+            session.pop("user", None)
+            return {}
+    return session_user
 
 
 def login_required():
-    return "user" in session
+    return bool(current_user())
 
 
 def role_required(*roles):
@@ -625,11 +688,22 @@ def login():
         identifier = request.form.get("username_or_email", "").strip()
         password = request.form.get("password", "")
         selected_role = request.form.get("role", "").strip().casefold()
+        # Employee is the public role name; keep the legacy intern value in
+        # stored records so existing employee profiles and task assignments work.
+        if selected_role == "employee":
+            selected_role = "intern"
 
         users = load_json(USERS_FILE)
         user = find_user(identifier, users)
+        employee = None
+        if user and user.get("role") == "intern":
+            employee = next((item for item in load_json(INTERNS_FILE)
+                             if item.get("id") == user.get("intern_id")), None)
 
-        if user and user.get("role", "").casefold() == selected_role and check_password(user.get("password", ""), password):
+        if (user and user.get("role", "").casefold() == selected_role
+                and check_password(user.get("password", ""), password)
+                and (user.get("role") != "intern" or
+                     (employee and employment_status(employee) == "Active"))):
                 session.clear()
                 session["user"] = {
                     k: user[k]
@@ -658,22 +732,20 @@ def user_management():
         password = request.form.get("password", "")
         role = request.form.get("role", "").strip().casefold()
         profile_id = request.form.get("profile_id", "").strip()
-        if not username or not email or not password or role not in {"admin", "mentor", "intern"}:
+        if role == "employee":
+            role = "intern"
+        if not username or not email or not password or role not in {"admin", "intern"}:
             flash("Username, email, password, and role are required.", "danger")
         elif len(password) < 6:
             flash("Password must be at least 6 characters.", "danger")
         elif any(u.get("username", "").casefold() == username.casefold() or u.get("email", "").casefold() == email.casefold() for u in users):
             flash("Username or email is already in use.", "danger")
-        elif role == "mentor" and not any(m.get("id") == profile_id for m in mentors):
-            flash("Select a valid mentor profile.", "danger")
-        elif role == "intern" and not any(i.get("id") == profile_id for i in interns):
-            flash("Select a valid intern profile.", "danger")
+        elif role == "intern" and not any(i.get("id") == profile_id and employment_status(i) == "Active" for i in interns):
+            flash("Select a valid employee profile.", "danger")
         else:
             new_user = {"id": uuid4().hex[:10], "username": username, "email": email,
                         "password": hash_password(password), "role": role}
-            if role == "mentor":
-                new_user["mentor_id"] = profile_id
-            elif role == "intern":
+            if role == "intern":
                 new_user["intern_id"] = profile_id
             users.append(new_user)
             save_json(USERS_FILE, users)
@@ -705,25 +777,23 @@ def edit_user(user_id):
         duplicate = any(u.get("id") != user_id and
                         (u.get("username", "").casefold() == username.casefold() or
                          u.get("email", "").casefold() == email.casefold()) for u in users)
-        if not username or not email or role not in {"admin", "mentor", "intern"}:
+        if role == "employee":
+            role = "intern"
+        if not username or not email or role not in {"admin", "intern"}:
             flash("Username, email, and role are required.", "danger")
         elif duplicate:
             flash("Username or email is already in use.", "danger")
         elif password and len(password) < 6:
             flash("Password must be at least 6 characters.", "danger")
-        elif role == "mentor" and not any(m.get("id") == profile_id for m in mentors):
-            flash("Select a valid mentor profile.", "danger")
-        elif role == "intern" and not any(i.get("id") == profile_id for i in interns):
-            flash("Select a valid intern profile.", "danger")
+        elif role == "intern" and not any(i.get("id") == profile_id and employment_status(i) == "Active" for i in interns):
+            flash("Select a valid employee profile.", "danger")
         else:
             user["username"] = username
             user["email"] = email
             user["role"] = role
             user.pop("mentor_id", None)
             user.pop("intern_id", None)
-            if role == "mentor":
-                user["mentor_id"] = profile_id
-            elif role == "intern":
+            if role == "intern":
                 user["intern_id"] = profile_id
             if password:
                 user["password"] = hash_password(password)
@@ -751,7 +821,7 @@ def delete_user(user_id):
     return redirect(url_for("user_management"))
 
 
-@app.route("/logout")
+@app.post("/logout")
 def logout():
     session.clear()
     flash("You have been logged out.", "success")
@@ -765,8 +835,6 @@ def home():
     role = current_user().get("role")
     if role == "admin":
         return redirect(url_for("dashboard"))
-    if role == "mentor":
-        return redirect(url_for("mentor_dashboard"))
     return redirect(url_for("intern_dashboard"))
 
 
@@ -787,8 +855,8 @@ def dashboard():
     not_completed = sum(normalize_task_status(task.get("status")) == "Not Completed" for task in admin_tasks)
     in_progress = sum(normalize_task_status(task.get("status")) == "In Progress" for task in admin_tasks)
     overdue = sum(is_overdue(task) for task in admin_tasks)
-    active_interns = sum(intern.get("employment_status") == "Active Intern" for intern in interns)
-    past_employees = sum(intern.get("employment_status") == "Past Employee" for intern in interns)
+    active_interns = sum(intern.get("employment_status") == "Active" for intern in interns)
+    past_employees = sum(intern.get("employment_status") == "Inactive" for intern in interns)
     total_departments = len({intern.get("department") for intern in interns if intern.get("department")})
     intern_summaries = [intern_summary(i, tasks) for i in interns]
     recent_completed = sorted(
@@ -820,7 +888,6 @@ def mentor_dashboard():
         item = decorate_tasks([row], interns)[0]
         item["parent_task_title"] = row.get("parent_task_title") or parent_titles.get(row.get("parent_task_id"), "")
         item["start_date"] = row.get("start_date", "")
-        item["duration_months"] = row.get("duration_months")
         return item
     admin_tasks = [prepare(t) for t in admin_tasks]
     mentor_subtasks = [prepare(t) for t in mentor_subtasks]
@@ -877,13 +944,13 @@ def mentor_dashboard():
 @app.route("/intern/dashboard")
 def intern_dashboard():
     if not role_required("intern"):
-        flash("Intern access is required.", "danger")
+        flash("Employee access is required.", "danger")
         return redirect(url_for("home"))
     interns, tasks, mentors = get_data()
     intern = find_intern_for_user(current_user(), interns)
     if not intern:
         session.clear()
-        flash("Your intern profile could not be found.", "danger")
+        flash("Your employee profile could not be found.", "danger")
         return redirect(url_for("login"))
     summary = intern_summary(intern, tasks, role="intern")
     mentor = next((m for m in mentors if m.get("id") == intern.get("assigned_mentor")), None)
@@ -891,7 +958,7 @@ def intern_dashboard():
     # Mentor Tasks are kept separate from the Admin task cards. These are
     # only mentor-created subtasks assigned to the logged-in intern.
     mentor_tasks = [
-        {**task, "view_status": normalize_task_status(task.get("status", "Start"))}
+        {**task, "view_status": task_status_for_role(task, "intern", intern.get("id"))}
         for task in tasks
         if intern["id"] in task.get("assigned_intern_ids", [task.get("intern_id")])
         and (task.get("created_by_role") == "mentor" or task.get("parent_task_id"))
@@ -914,7 +981,7 @@ def intern_dashboard():
 @app.route("/intern/mentor-tasks")
 def intern_mentor_tasks():
     if not role_required("intern"):
-        flash("Intern access is required.", "danger")
+        flash("Employee access is required.", "danger")
         return redirect(url_for("home"))
     interns, tasks, _ = get_data()
     user = current_user()
@@ -931,7 +998,7 @@ def intern_mentor_tasks():
                 "parent_task_title": task.get("parent_task_title") or parent_titles.get(task.get("parent_task_id"), ""),
                 "parent_final_project_file": parent.get("final_project_file") if parent else None,
                 "deadline_display": format_task_date(task.get("deadline")),
-                "view_status": task_status_for_role(task, "intern"),
+                "view_status": task_status_for_role(task, "intern", intern_id),
                 "overdue": is_overdue(task),
             }
             mentor_tasks.append(row)
@@ -941,7 +1008,7 @@ def intern_mentor_tasks():
 @app.route("/interns")
 def view_interns():
     if not role_required("admin", "mentor"):
-        flash("You do not have permission to view the intern directory.", "danger")
+        flash("You do not have permission to view the employee directory.", "danger")
         return redirect(url_for("home"))
     interns, tasks, mentors = get_data()
     mentor_names = {mentor["id"]: mentor["name"] for mentor in mentors}
@@ -951,23 +1018,23 @@ def view_interns():
         ids = mentor_intern_ids(current_user(), interns)
         enriched = [i for i in enriched if i.get("id") in ids]
     enriched = [intern_summary(i, tasks) for i in enriched]
-    enriched.sort(key=lambda item: (0 if item.get("employment_status") == "Active Intern" else 1,
-                                    item.get("end_date") or "9999-12-31", item.get("name", "").casefold()))
+    enriched.sort(key=lambda item: (0 if item.get("employment_status") == "Active" else 1,
+                                    item.get("name", "").casefold()))
     return render_template("interns.html", interns=enriched, departments=available_departments(interns, mentors))
 
 
 @app.get("/interns/<intern_id>")
 def view_intern_profile(intern_id):
     if not role_required("admin", "mentor"):
-        flash("You do not have permission to view intern profiles.", "danger")
+        flash("You do not have permission to view employee profiles.", "danger")
         return redirect(url_for("home"))
     interns, tasks, mentors = get_data()
     intern = next((item for item in interns if item.get("id") == intern_id), None)
     if not intern:
-        flash("Intern not found.", "danger")
+        flash("Employee not found.", "danger")
         return redirect(url_for("view_interns"))
     if role_required("mentor") and intern_id not in mentor_intern_ids(current_user(), interns):
-        flash("You cannot view this intern profile.", "danger")
+        flash("You cannot view this employee profile.", "danger")
         return redirect(url_for("view_interns"))
     summary = intern_summary(intern, tasks, role=current_user().get("role", "admin"))
     mentor = next((item for item in mentors if item.get("id") == intern.get("assigned_mentor")), None)
@@ -980,92 +1047,50 @@ def view_intern_profile(intern_id):
 @app.route("/interns/add", methods=["GET", "POST"])
 def add_intern():
     if not role_required("admin"):
-        flash("Only an admin can add interns.", "danger")
+        flash("Only an admin can add employees.", "danger")
         return redirect(url_for("home"))
     interns, _, mentors = get_data()
     if request.method == "POST":
         intern: dict[str, object] = {
             field: request.form.get(field, "").strip()
-            for field in ("name", "email", "phone", "department", "joining_date", "duration_months")
+            for field in ("name", "email", "phone", "department", "joining_date")
         }
-        intern["id"] = next_profile_id("DFIN", interns)
+        intern["id"] = next_profile_id("DFE", interns)
+        employment_status = request.form.get("employment_status", "Active").strip().title()
         intern["assigned_mentor"] = request.form.get("assigned_mentor", "").strip()
         uploaded = save_upload(request.files.get("document"), DOC_UPLOAD_DIR, "intern")
         if uploaded:
             intern["document"] = uploaded
-        try:
-            duration_months = int(str(intern.get("duration_months", "0")))
-            end_date = calculate_end_date(str(intern.get("joining_date", "")), duration_months)
-        except (TypeError, ValueError):
-            duration_months = 0
-            end_date = ""
         if not all(intern[field] for field in
-                   ("id", "name", "email", "phone", "department", "joining_date")) or duration_months <= 0:
-            flash("Please complete every intern field.", "danger")
+                   ("id", "name", "email", "phone", "department", "joining_date")) or employment_status not in {"Active", "Inactive"}:
+            flash("Please complete every employee field.", "danger")
         elif any(item.get("id") == intern["id"] for item in interns):
-            flash("That Intern ID is already in use.", "danger")
+            flash("That Employee ID is already in use.", "danger")
         else:
-            intern["duration_months"] = duration_months
-            intern["end_date"] = end_date
-            intern["employment_status"] = calculate_intern_status(end_date)
+            intern["employment_status"] = employment_status
             interns.append(intern)
             save_json(INTERNS_FILE, interns)
-            flash("Intern added successfully.", "success")
+            flash("Employee added successfully.", "success")
             return redirect(url_for("view_interns"))
-    return render_template("add_intern.html", intern=None, next_intern_id=next_profile_id("DFIN", interns),
+    return render_template("add_intern.html", intern=None, next_intern_id=next_profile_id("DFE", interns),
                            mentors=mentors, departments=available_departments(interns, mentors))
 
 
 @app.route("/mentors")
 def view_mentors():
-    if not role_required("admin"):
-        flash("Only an admin can manage mentors.", "danger")
-        return redirect(url_for("home"))
-    interns, _, mentors = get_data()
-    rows = []
-    for mentor in mentors:
-        assigned_count = sum(i.get("assigned_mentor") == mentor.get("id") for i in interns)
-        departments_for_mentor = mentor_departments(mentor)
-        rows.append({**mentor, "departments": departments_for_mentor, "department_display": ", ".join(departments_for_mentor), "assigned_count": assigned_count})
-    return render_template("mentors.html", mentors=rows, departments=available_departments(interns, mentors))
+    flash("Mentor management has been removed. Manage employees from the employee directory.", "info")
+    return redirect(url_for("view_interns"))
 
 
 @app.get("/mentors/<mentor_id>")
 def view_mentor_profile(mentor_id):
-    user = current_user()
-    if not user or user.get("role") not in {"admin", "mentor"}:
-        flash("Only admins and mentors can view mentor profiles.", "danger")
-        return redirect(url_for("home"))
-    if user.get("role") == "mentor" and user.get("mentor_id") != mentor_id:
-        flash("You cannot view another mentor's profile.", "danger")
-        return redirect(url_for("reports"))
-    interns, tasks, mentors = get_data()
-    mentor = next((item for item in mentors if item.get("id") == mentor_id), None)
-    if not mentor:
-        flash("Mentor not found.", "danger")
-        return redirect(url_for("view_mentors"))
-    mentor_interns = [intern_summary(intern, tasks) for intern in interns
-                      if intern.get("assigned_mentor") == mentor_id]
-    mentor_intern_ids_set = {intern.get("id") for intern in mentor_interns}
-    assigned_tasks = [task for task in tasks
-                      if mentor_intern_ids_set.intersection(
-                          task.get("assigned_intern_ids") or [task.get("intern_id")])]
-    task_rows = decorate_tasks(assigned_tasks, interns)
-    completed_tasks = sum(normalize_task_status(task.get("status")) == "Completed" for task in assigned_tasks)
-    total_tasks = len(assigned_tasks)
-    return render_template("mentor_profile.html", mentor=mentor,
-                           departments=mentor_departments(mentor), interns=mentor_interns,
-                           assigned_tasks=task_rows, total_tasks=total_tasks,
-                           completed_tasks=completed_tasks,
-                           pending_tasks=total_tasks - completed_tasks,
-                           progress=round(completed_tasks / total_tasks * 100, 1) if total_tasks else 0)
+    return redirect(url_for("view_interns"))
 
 
 @app.route("/mentors/add", methods=["GET", "POST"])
 def add_mentor():
-    if not role_required("admin"):
-        flash("Only an admin can add mentors.", "danger")
-        return redirect(url_for("home"))
+    flash("Mentor management has been removed.", "info")
+    return redirect(url_for("view_interns"))
     interns, _, mentors = get_data()
     if request.method == "POST":
         selected_departments = list(dict.fromkeys(d.strip() for d in request.form.getlist("departments") if d.strip()))
@@ -1095,9 +1120,8 @@ def add_mentor():
 
 @app.route("/mentors/<mentor_id>/edit", methods=["GET", "POST"])
 def edit_mentor(mentor_id):
-    if not role_required("admin"):
-        flash("Only an admin can edit mentors.", "danger")
-        return redirect(url_for("home"))
+    flash("Mentor management has been removed.", "info")
+    return redirect(url_for("view_interns"))
     interns, _, mentors = get_data()
     mentor = next((m for m in mentors if m.get("id") == mentor_id), None)
     if not mentor:
@@ -1124,9 +1148,8 @@ def edit_mentor(mentor_id):
 
 @app.post("/mentors/<mentor_id>/delete")
 def delete_mentor(mentor_id):
-    if not role_required("admin"):
-        flash("Only an admin can delete mentors.", "danger")
-        return redirect(url_for("home"))
+    flash("Mentor management has been removed.", "info")
+    return redirect(url_for("view_interns"))
     interns, _, mentors = get_data()
     if any(i.get("assigned_mentor") == mentor_id for i in interns):
         flash("Reassign this mentor's interns before deleting the mentor.", "danger")
@@ -1174,34 +1197,27 @@ def download_document(kind, item_id):
 @app.route("/interns/<intern_id>/edit", methods=["GET", "POST"])
 def edit_intern(intern_id):
     if not role_required("admin"):
-        flash("Only an admin can edit interns.", "danger")
+        flash("Only an admin can edit employees.", "danger")
         return redirect(url_for("home"))
     interns, _, mentors = get_data()
     intern = next((item for item in interns if item.get("id") == intern_id), None)
     if intern is None:
-        flash("Intern not found.", "danger")
+        flash("Employee not found.", "danger")
         return redirect(url_for("view_interns"))
     if request.method == "POST":
         for field in ("name", "email", "phone", "department", "joining_date"):
             intern[field] = request.form.get(field, "").strip()
-        try:
-            duration_months = int(request.form.get("duration_months", "0"))
-            end_date = calculate_end_date(intern["joining_date"], duration_months)
-        except (TypeError, ValueError):
-            flash("Enter a valid internship duration and joining date.", "danger")
+        employment_status = request.form.get("employment_status", "").strip().title()
+        if employment_status not in {"Active", "Inactive"}:
+            flash("Select Active or Inactive status.", "danger")
             return render_template("add_intern.html", intern=intern, mentors=mentors, departments=available_departments(interns, mentors))
-        if duration_months <= 0:
-            flash("Internship duration must be greater than zero.", "danger")
-            return render_template("add_intern.html", intern=intern, mentors=mentors, departments=available_departments(interns, mentors))
-        intern["duration_months"] = duration_months
-        intern["end_date"] = end_date
-        intern["employment_status"] = calculate_intern_status(end_date)
+        intern["employment_status"] = employment_status
         intern["assigned_mentor"] = request.form.get("assigned_mentor", "").strip()
         uploaded = save_upload(request.files.get("document"), DOC_UPLOAD_DIR, "intern")
         if uploaded:
             intern["document"] = uploaded
         save_json(INTERNS_FILE, interns)
-        flash("Intern details updated.", "success")
+        flash("Employee details updated.", "success")
         return redirect(url_for("view_interns"))
     return render_template("add_intern.html", intern=intern, mentors=mentors, departments=available_departments(interns, mentors))
 
@@ -1209,12 +1225,55 @@ def edit_intern(intern_id):
 @app.post("/interns/<intern_id>/delete")
 def delete_intern(intern_id):
     if not role_required("admin"):
-        flash("Only an admin can delete interns.", "danger")
+        flash("Only an admin can delete employees.", "danger")
         return redirect(url_for("home"))
     interns, tasks, _ = get_data()
-    save_json(INTERNS_FILE, [item for item in interns if item.get("id") != intern_id])
-    save_json(TASKS_FILE, [task for task in tasks if task.get("intern_id") != intern_id])
-    flash("Intern and assigned tasks deleted.", "success")
+    employee = next((item for item in interns if item.get("id") == intern_id), None)
+    if not employee:
+        flash("Employee not found.", "warning")
+        return redirect(url_for("view_interns"))
+
+    remaining_employees = [item for item in interns if item.get("id") != intern_id]
+    employee_names = {item.get("id"): item.get("name", "") for item in remaining_employees}
+    remaining_tasks = []
+    for task in tasks:
+        assigned_ids = task.get("assigned_intern_ids") or [task.get("intern_id")]
+        assigned_ids = [item for item in assigned_ids if item]
+        if intern_id not in assigned_ids and task.get("intern_id") != intern_id:
+            remaining_tasks.append(task)
+            continue
+
+        assigned_ids = [item for item in assigned_ids if item != intern_id]
+        if not assigned_ids:
+            continue
+        task["assigned_intern_ids"] = assigned_ids
+        if task.get("intern_id") == intern_id or task.get("intern_id") not in assigned_ids:
+            task["intern_id"] = assigned_ids[0]
+        task["assigned_names"] = [employee_names[item] for item in assigned_ids if item in employee_names]
+        remaining_tasks.append(task)
+
+    # Remove descendants whose parent task was removed with its last assignee.
+    # This keeps legacy parent/subtask chains from becoming orphaned.
+    remaining_task_ids = {task.get("id") for task in remaining_tasks}
+    while True:
+        orphaned = [task for task in remaining_tasks
+                    if task.get("parent_task_id") and task.get("parent_task_id") not in remaining_task_ids]
+        if not orphaned:
+            break
+        orphaned_ids = {task.get("id") for task in orphaned}
+        remaining_tasks = [task for task in remaining_tasks if task.get("id") not in orphaned_ids]
+        remaining_task_ids.difference_update(orphaned_ids)
+
+    users = load_json(USERS_FILE)
+    removed_user_ids = {user.get("id") for user in users
+                        if user.get("role") == "intern" and user.get("intern_id") == intern_id}
+    save_json(INTERNS_FILE, remaining_employees)
+    save_json(TASKS_FILE, remaining_tasks)
+    save_json(USERS_FILE, [user for user in users if user.get("id") not in removed_user_ids])
+    if removed_user_ids:
+        save_json(NOTIFICATIONS_FILE, [notification for notification in load_json(NOTIFICATIONS_FILE)
+                                      if notification.get("recipient_id") not in removed_user_ids])
+    flash("Employee and assigned tasks deleted.", "success")
     return redirect(url_for("view_interns"))
 
 
@@ -1287,6 +1346,7 @@ def assign_task():
         flash("Only admins and mentors can assign tasks.", "danger")
         return redirect(url_for("home"))
     interns, tasks, mentors = get_data()
+    interns = [employee for employee in interns if employment_status(employee) == "Active"]
     mentor_depts = current_mentor_departments() if role_required("mentor") else list(DEFAULT_DEPARTMENTS)
     if role_required("mentor"):
         ids = mentor_intern_ids(current_user(), interns)
@@ -1294,7 +1354,7 @@ def assign_task():
     if request.method == "POST":
         task_type = request.form.get("task_type", "Individual Work").strip()
         selected_ids = [item.strip() for item in request.form.getlist("selected_intern_ids") if item.strip()]
-        intern_id = request.form.get("intern_id", "").strip()
+        intern_id = request.form.get("intern_id", request.form.get("employee_id", "")).strip()
         assigned_mentor = request.form.get("assigned_mentor", "").strip() if role_required("admin") else ""
         if task_type == "Individual Work":
             selected_ids = [intern_id] if intern_id else []
@@ -1306,6 +1366,9 @@ def assign_task():
         project_id = request.form.get("project_id", "").strip()
         title = request.form.get("title", "").strip()
         start_date = request.form.get("start_date", "").strip()
+        deadline = request.form.get("deadline", "").strip()
+        priority = request.form.get("priority", "Medium").strip()
+        requested_status = request.form.get("status", "Start").strip()
         parent_project = None
         if role_required("mentor") and project_id:
             parent_project = next((p for p in tasks if p.get("id") == project_id and
@@ -1330,20 +1393,24 @@ def assign_task():
             flash("The selected admin task is outside your assigned departments.", "danger")
         elif task_type not in ("Individual Work", "Team Work"):
             flash("Select a valid task type.", "danger")
-        elif role_required("admin") and not assigned_mentor:
-            flash("Select a mentor for this task.", "danger")
-        elif role_required("admin") and department not in mentor_departments(selected_mentor):
-            flash("The selected mentor is not assigned to this department.", "danger")
-        elif not department or not title or not start_date or not request.form.get("deadline", ""):
+        elif not department or not title or not start_date or not deadline:
             flash("Select a department, then provide a title, starting date, and deadline.", "danger")
+        elif not valid_iso_date(start_date) or not valid_iso_date(deadline):
+            flash("Enter valid starting and deadline dates.", "danger")
+        elif date.fromisoformat(deadline) < date.fromisoformat(start_date):
+            flash("The deadline cannot be before the starting date.", "danger")
+        elif priority not in PRIORITIES:
+            flash("Select a valid task priority.", "danger")
+        elif requested_status not in STATUSES:
+            flash("Select a valid task status.", "danger")
         elif not selected_ids:
-            flash("Choose at least one team member." if task_type == "Team Work" else "Choose an intern.", "danger")
+            flash("Choose at least one team member." if task_type == "Team Work" else "Choose an employee.", "danger")
         elif any(item not in valid_ids for item in selected_ids):
-            flash("You cannot assign a task to that intern.", "danger")
+            flash("Only active employees can be assigned to a task.", "danger")
         elif any(next((i.get("department") for i in interns if i.get("id") == item), "") != department for item in selected_ids):
-            flash("All selected interns must belong to the chosen department.", "danger")
+            flash("All selected employees must belong to the chosen department.", "danger")
         elif task_type == "Individual Work" and len(selected_ids) != 1:
-            flash("Individual Work must have exactly one intern selected.", "danger")
+            flash("Individual Work must have exactly one employee selected.", "danger")
         else:
             # A Team Work task is ONE task with multiple assigned interns.
             # Do not create one separate Individual Work record per team member.
@@ -1364,11 +1431,11 @@ def assign_task():
                     "title": title,
                     "description": request.form.get("description", "").strip(),
                     "start_date": start_date,
-                    "deadline": request.form.get("deadline", ""),
-                    "priority": request.form.get("priority", "Medium"),
-                    "status": normalize_task_status(request.form.get("status", "Start")),
-                    "intern_status": normalize_task_status(request.form.get("status", "Start")),
-                    "mentor_status": normalize_task_status(request.form.get("status", "Start")),
+                    "deadline": deadline,
+                    "priority": priority,
+                    "status": requested_status,
+                    "intern_status": requested_status,
+                    "mentor_status": requested_status,
                     "mentor_pending_status": None,
                     "mentor_pending": False,
                     "created_by_role": current_user().get("role"),
@@ -1377,6 +1444,10 @@ def assign_task():
                     "parent_task_title": parent_project.get("title", "") if parent_project else "",
                     "assigned_intern_ids": selected_ids,
                     "assigned_names": [next(item["name"] for item in interns if item["id"] == item_id) for item_id in selected_ids],
+                    "employee_statuses": {
+                        item_id: requested_status
+                        for item_id in selected_ids
+                    },
                 }
                 set_completed_timestamp(task, task["status"])
                 tasks.append(task)
@@ -1434,13 +1505,13 @@ def edit_task(task_id):
     interns = all_interns
     if role_required("mentor"):
         interns = [i for i in all_interns if i.get("id") in mentor_intern_ids(current_user(), all_interns)]
-    active_interns = interns
+    active_interns = [employee for employee in interns if employment_status(employee) == "Active"]
     task.setdefault("assigned_intern_ids", [task.get("intern_id")] if task.get("intern_id") else [])
     if not task.get("department"):
         task["department"] = task_department(task, all_interns)
     if request.method == "POST":
         task_type = request.form.get("task_type", "Individual Work").strip()
-        selected_ids = [item.strip() for item in request.form.getlist("selected_intern_ids") if item.strip()]
+        selected_ids = [item.strip() for item in (request.form.getlist("selected_intern_ids") or request.form.getlist("selected_employee_ids")) if item.strip()]
         if task_type == "Individual Work":
             selected_ids = [request.form.get("intern_id", "").strip()]
         department = request.form.get("department", "").strip()
@@ -1468,7 +1539,8 @@ def edit_task(task_id):
         task["start_date"] = request.form.get("start_date", "").strip()
         task["deadline"] = request.form.get("deadline", "").strip()
         task["priority"] = request.form.get("priority", "Medium").strip()
-        requested_status = normalize_task_status(request.form.get("status", "Start").strip())
+        requested_status_value = request.form.get("status", "Start").strip()
+        requested_status = normalize_task_status(requested_status_value)
         if role_required("admin"):
             set_completed_timestamp(task, requested_status)
             task["mentor_status"] = requested_status
@@ -1477,27 +1549,43 @@ def edit_task(task_id):
             task["status"] = requested_status
         task["department"] = department
         selected_parent = next((p for p in tasks if p.get("id") == project_id and p.get("created_by_role", "admin") == "admin"), None)
-        if role_required("admin") and not assigned_mentor:
-            flash("Select a mentor for this task.", "danger")
-        elif role_required("admin") and department not in mentor_departments(selected_mentor):
-            flash("The selected mentor is not assigned to this department.", "danger")
-        elif role_required("mentor") and (not project_id or not selected_parent or selected_parent.get("id") == task.get("id")):
+        if role_required("mentor") and (not project_id or not selected_parent or selected_parent.get("id") == task.get("id")):
             flash("Choose a different admin-created parent project before editing this task.", "danger")
         elif role_required("mentor") and (department not in mentor_depts or (selected_parent and selected_parent.get("department", "") not in mentor_depts)):
             flash("You can only edit work in your assigned departments.", "danger")
         elif task_type not in ("Individual Work", "Team Work"):
             flash("Select a valid task type.", "danger")
         elif not selected_ids:
-            flash("Choose at least one team member." if task_type == "Team Work" else "Choose an intern.", "danger")
+            flash("Choose at least one team member." if task_type == "Team Work" else "Choose an employee.", "danger")
         elif any(item not in {i.get("id") for i in active_interns} for item in selected_ids):
             flash("You cannot assign this task to that intern.", "danger")
         elif not department:
             flash("Select a department.", "danger")
+        elif not task["title"] or not task["start_date"] or not task["deadline"]:
+            flash("Provide a title, starting date, and deadline.", "danger")
+        elif not valid_iso_date(task["start_date"]) or not valid_iso_date(task["deadline"]):
+            flash("Enter valid starting and deadline dates.", "danger")
+        elif date.fromisoformat(task["deadline"]) < date.fromisoformat(task["start_date"]):
+            flash("The deadline cannot be before the starting date.", "danger")
+        elif task["priority"] not in PRIORITIES:
+            flash("Select a valid task priority.", "danger")
+        elif requested_status_value not in STATUSES:
+            flash("Select a valid task status.", "danger")
         elif any(next((i.get("department") for i in active_interns if i.get("id") == item), "") != department for item in selected_ids):
-            flash("All selected interns must belong to the chosen department.", "danger")
+            flash("All selected employees must belong to the chosen department.", "danger")
         elif task_type == "Individual Work" and len(selected_ids) != 1:
-            flash("Individual Work must have exactly one intern selected.", "danger")
+            flash("Individual Work must have exactly one employee selected.", "danger")
         else:
+            old_employee_statuses = task.get("employee_statuses") or {}
+            if not old_employee_statuses:
+                legacy_status = normalize_task_status(task.get("intern_status", task.get("status", "Start")))
+                old_employee_statuses = {employee_id: legacy_status
+                                         for employee_id in task.get("assigned_intern_ids", [])}
+            task["employee_statuses"] = {
+                employee_id: (requested_status if role_required("admin") else
+                              normalize_task_status(old_employee_statuses.get(employee_id, "Start")))
+                for employee_id in selected_ids
+            }
             task["task_type"] = task_type
             task["intern_id"] = selected_ids[0]
             task["assigned_intern_ids"] = selected_ids
@@ -1548,7 +1636,7 @@ def delete_task(task_id):
 @app.post("/intern/tasks/<task_id>/status")
 def update_intern_task_status(task_id):
     if not role_required("intern"):
-        flash("Only interns can use this action.", "danger")
+        flash("Only employees can use this action.", "danger")
         return redirect(url_for("home"))
     interns, tasks, _ = get_data()
     user = current_user()
@@ -1558,17 +1646,23 @@ def update_intern_task_status(task_id):
         return redirect(url_for("intern_dashboard"))
     status = request.form.get("status", "").strip()
     normalized_status = normalize_task_status(status)
-    if normalized_status not in STATUSES:
+    if status not in STATUSES:
         flash("Invalid task status.", "danger")
     else:
+        assigned_ids = [employee_id for employee_id in
+                        (task.get("assigned_intern_ids") or [task.get("intern_id")]) if employee_id]
+        employee_statuses = task.setdefault("employee_statuses", {})
+        legacy_status = normalize_task_status(task.get("intern_status", task.get("status", "Start")))
+        for employee_id in assigned_ids:
+            employee_statuses.setdefault(employee_id, legacy_status)
+        employee_statuses[user.get("intern_id")] = normalized_status
         task["intern_status"] = normalized_status
-        task["mentor_pending_status"] = normalized_status
-        task["mentor_pending"] = True
+        set_completed_timestamp(task, aggregate_employee_task_status(task))
+        task["mentor_pending_status"] = None
+        task["mentor_pending"] = False
         save_json(TASKS_FILE, tasks)
-        if normalized_status == "Completed":
-            notify_users(admin_user_ids() + mentor_user_ids_for_task(task, interns),
-                         task, user.get("username", "Intern"), "Marked task as completed")
-        flash("Status sent to your mentor for confirmation. Admin status will update after mentor confirmation.", "success")
+        notify_users(admin_user_ids(), task, user.get("username", "Employee"), f"Updated task status to {normalized_status}")
+        flash("Task status updated successfully.", "success")
     return redirect(url_for("intern_dashboard"))
 
 
@@ -1722,10 +1816,10 @@ def intern_report_detail(intern_id):
     interns, tasks, mentors = get_data()
     intern = next((item for item in interns if item.get("id") == intern_id), None)
     if not intern:
-        flash("Intern not found.", "danger")
+        flash("Employee not found.", "danger")
         return redirect(url_for("reports"))
     if role_required("mentor") and intern_id not in mentor_intern_ids(current_user(), interns):
-        flash("You cannot view this intern report.", "danger")
+        flash("You cannot view this employee report.", "danger")
         return redirect(url_for("reports"))
     mentor_names = {m.get("id"): m.get("name") for m in mentors}
     mentor = mentor_names.get(intern.get("assigned_mentor"), "Unassigned")
@@ -1734,6 +1828,9 @@ def intern_report_detail(intern_id):
     intern_by_id = {item.get("id"): item for item in interns}
     for raw in summary.get("tasks", []):
         decorated = decorate_tasks([raw], interns)[0]
+        decorated["status"] = raw["view_status"]
+        decorated["view_status"] = raw["view_status"]
+        decorated["overdue"] = raw["overdue"]
         parent = parent_admin_task(raw, tasks)
         decorated["parent_task_title"] = raw.get("parent_task_title") or (parent.get("title") if parent else "")
         decorated["parent_final_project_file"] = parent.get("final_project_file") if parent else None
@@ -1755,38 +1852,25 @@ def download_report():
         flash("Only admins and mentors can download reports.", "danger")
         return redirect(url_for("home"))
     interns, tasks, mentors = get_data()
-    mentor_names = {mentor["id"]: mentor["name"] for mentor in mentors}
     requested_intern = request.args.get("intern_id", "").strip()
     requested_mentor = request.args.get("mentor_id", "").strip()
-
-    if role_required("mentor"):
-        allowed_ids = mentor_intern_ids(current_user(), interns)
-        interns = [intern for intern in interns if intern.get("id") in allowed_ids]
-        if requested_mentor and requested_mentor != current_user().get("mentor_id"):
-            requested_mentor = ""
+    if requested_mentor:
+        return redirect(url_for("reports"))
 
     if requested_intern:
         interns = [intern for intern in interns if intern.get("id") == requested_intern]
 
-    if requested_mentor:
-        mentor = next((m for m in mentors if m.get("id") == requested_mentor), None)
-        if not mentor:
-            flash("Mentor not found.", "danger")
-            return redirect(url_for("reports"))
-        interns = [i for i in load_json(INTERNS_FILE) if i.get("assigned_mentor") == requested_mentor]
-        title = f"Mentor Report - {mentor.get('name', 'Mentor')}"
-        filename = f"mentor-report-{secure_filename(mentor.get('name', 'mentor'))}.pdf"
-    else:
-        title = "Progress Reports" if not requested_intern else f"Progress Report - {interns[0].get('name', 'Intern') if interns else 'Intern'}"
-        filename = "progress-reports.pdf" if not requested_intern else f"progress-report-{secure_filename(interns[0].get('name', 'intern'))}.pdf"
-
-    mentor_by_id = {m.get("id"): m.get("name", "Unassigned") for m in mentors}
+    title = "Progress Reports" if not requested_intern else f"Progress Report - {interns[0].get('name', 'Employee') if interns else 'Employee'}"
+    filename = "progress-reports.pdf" if not requested_intern else f"progress-report-{secure_filename(interns[0].get('name', 'employee'))}.pdf"
     report_rows = []
     for intern in interns:
         summary = intern_summary(intern, tasks, role=current_user().get("role", "admin"))
         task_rows = []
         for raw in summary.get("tasks", []):
             decorated = decorate_tasks([raw], load_json(INTERNS_FILE))[0]
+            decorated["status"] = raw["view_status"]
+            decorated["view_status"] = raw["view_status"]
+            decorated["overdue"] = raw["overdue"]
             parent = parent_admin_task(raw, tasks)
             decorated["parent_task_title"] = raw.get("parent_task_title") or (parent.get("title") if parent else "")
             decorated["parent_final_project_file"] = parent.get("final_project_file") if parent else None
@@ -1796,9 +1880,9 @@ def download_report():
             for iid in raw.get("assigned_intern_ids", [raw.get("intern_id")]):
                 item = next((x for x in load_json(INTERNS_FILE) if x.get("id") == iid), None)
                 if item:
-                    assigned_interns.append({**item, "mentor_name": mentor_by_id.get(item.get("assigned_mentor"), "Unassigned")})
+                    assigned_interns.append(item)
             task_rows.append((decorated, assigned_interns))
-        report_rows.append((summary, task_rows, mentor_by_id.get(intern.get("assigned_mentor"), "Unassigned")))
+        report_rows.append((summary, task_rows))
 
     buffer = BytesIO()
     document = SimpleDocTemplate(buffer, pagesize=A4, title=title,
@@ -1825,11 +1909,10 @@ def download_report():
     from reportlab.platypus import KeepTogether
 
     story = [Paragraph(escape(title), title_style), Spacer(1, 12)]
-    for summary, task_rows, mentor_name in report_rows:
+    for summary, task_rows in report_rows:
         story.extend([
             Paragraph(escape(summary.get("name", "")), h2),
             Paragraph(escape(f'{summary.get("department", "")} · {summary.get("email", "")} · ID {summary.get("id", "")}'), body),
-            Paragraph(escape(f'Mentor: {mentor_name}'), body),
             Spacer(1, 8),
         ])
         if not task_rows:
@@ -1865,23 +1948,26 @@ def download_report():
             meta_table = Table(meta, colWidths=[80,80,95,60,80,85])
             meta_table.setStyle(TableStyle([("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),4),("RIGHTPADDING",(0,0),(-1,-1),4),("TOPPADDING",(0,0),(-1,-1),8),("BOTTOMPADDING",(0,0),(-1,-1),8)]))
             if current_user().get("role") == "admin":
-                submission_text = "Project submitted by Mentor" if task.get("final_project_file") else "Not submitted yet"
+                submitted_files = [record for record in task.get("intern_files", []) or []
+                                   if record.get("sent_to_admin", True)]
+                submitted = bool(task.get("final_project_file") or submitted_files)
+                submission_text = "File submitted by employee" if submitted else "Not submitted yet"
                 submission_label = "FINAL SUBMISSION"
-                submission_title = "PROJECT SUBMITTED BY MENTOR"
+                submission_title = "EMPLOYEE SUBMISSION"
             else:
-                submission_text = "ZIP received from intern" if task.get("intern_project_file") else "Not uploaded yet"
-                submission_label = "INTERN SUBMISSION"
-                submission_title = "ZIP RECEIVED FROM INTERN"
+                submission_text = "File submitted by employee" if task.get("intern_project_file") else "Not uploaded yet"
+                submission_label = "EMPLOYEE SUBMISSION"
+                submission_title = "EMPLOYEE FILE SUBMISSION"
             submission = Table([[Paragraph("<font color='#3777e8'><b>%s</b></font><br/><b>%s</b><br/><font color='#6f7d88'>%s</font>" % (submission_label, submission_title, escape(submission_text)), body)]], colWidths=[480])
             submission.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,-1),colors.HexColor("#f8fafc")),("BOX",(0,0),(-1,-1),0.6,colors.HexColor("#e5e9ed")),("LEFTPADDING",(0,0),(-1,-1),10),("RIGHTPADDING",(0,0),(-1,-1),10),("TOPPADDING",(0,0),(-1,-1),8),("BOTTOMPADDING",(0,0),(-1,-1),8)]))
-            assigned_data = [["INTERN ID","INTERN NAME","DEPARTMENT","START DATE","DURATION","END DATE","MENTOR","STATUS"]]
+            assigned_data = [["EMPLOYEE ID","EMPLOYEE NAME","DEPARTMENT","START DATE","STATUS"]]
             for item in assigned_interns:
-                assigned_data.append([item.get("id",""),item.get("name",""),item.get("department",""),item.get("joining_date",""),f'{item.get("duration_months","")} months',item.get("end_date") or "Not set",item.get("mentor_name","Unassigned"),item.get("employment_status","")])
+                assigned_data.append([item.get("id",""),item.get("name",""),item.get("department",""),item.get("joining_date",""),item.get("employment_status","")])
             if len(assigned_data) == 1:
-                assigned_data.append(["No assigned interns"] + [""]*7)
-            assigned_table = Table(assigned_data, colWidths=[55,65,75,60,55,60,60,50], repeatRows=1)
+                assigned_data.append(["No assigned employees"] + [""]*4)
+            assigned_table = Table(assigned_data, colWidths=[90,100,110,90,70], repeatRows=1)
             assigned_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#fafbfc")),("GRID",(0,0),(-1,-1),0.45,colors.HexColor("#e5e9ed")),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),("FONTSIZE",(0,0),(-1,-1),6.5),("VALIGN",(0,0),(-1,-1),"MIDDLE"),("LEFTPADDING",(0,0),(-1,-1),4),("RIGHTPADDING",(0,0),(-1,-1),4),("TOPPADDING",(0,0),(-1,-1),5),("BOTTOMPADDING",(0,0),(-1,-1),5)]))
-            story.append(KeepTogether([header, Paragraph(escape(task.get("title", "")), h2), Paragraph(escape(task.get("description") or "No description provided."), body), meta_table, Spacer(1,5), submission, Spacer(1,9), Paragraph("Assigned Interns", h2), assigned_table, Spacer(1,16)]))
+            story.append(KeepTogether([header, Paragraph(escape(task.get("title", "")), h2), Paragraph(escape(task.get("description") or "No description provided."), body), meta_table, Spacer(1,5), submission, Spacer(1,9), Paragraph("Assigned Employees", h2), assigned_table, Spacer(1,16)]))
     document.build(story)
     buffer.seek(0)
     return send_file(buffer, mimetype="application/pdf", as_attachment=True, download_name=filename)
@@ -1890,7 +1976,7 @@ def download_report():
 @app.post("/intern/tasks/<task_id>/files/upload")
 def upload_intern_file(task_id):
     if not role_required("intern"):
-        flash("Only interns can upload files to a mentor.", "danger")
+        flash("Only employees can upload files to Admin.", "danger")
         return redirect(url_for("home"))
     interns, tasks, _ = get_data()
     user = current_user()
@@ -1899,7 +1985,7 @@ def upload_intern_file(task_id):
     if task is None or user.get("intern_id") not in assigned:
         flash("Task not found or access denied.", "danger")
         return redirect(url_for("intern_dashboard"))
-    file_storage = request.files.get("mentor_file")
+    file_storage = request.files.get("mentor_file") or request.files.get("employee_file")
     uploaded: dict[str, Any] = save_upload(file_storage, INTERN_FILES_DIR, f"{task_id}_{user.get('intern_id', 'intern')}") or {}
     if not uploaded:
         flash("Choose a file to upload.", "danger")
@@ -1910,12 +1996,12 @@ def upload_intern_file(task_id):
         "intern_id": user.get("intern_id"),
         "intern_name": next((i.get("name") for i in interns if i.get("id") == user.get("intern_id")), user.get("username", "Intern")),
         "uploaded_at": notification_timestamp(),
+        "sent_to_admin": True,
     })
     task.setdefault("intern_files", []).append(uploaded)
     save_json(TASKS_FILE, tasks)
-    mentor_ids = mentor_user_ids_for_task(task, interns)
-    notify_users(mentor_ids, task, user.get("username", "Intern"), f"Uploaded file: {uploaded['filename']}")
-    flash(f"{uploaded['filename']} uploaded to your mentor successfully.", "success")
+    notify_users(admin_user_ids(), task, user.get("username", "Employee"), f"Submitted file: {uploaded['filename']}")
+    flash(f"{uploaded['filename']} submitted to Admin successfully.", "success")
     return redirect(url_for("view_task", task_id=task_id))
 
 
@@ -2158,7 +2244,7 @@ def upload_project(task_id):
     # Keep this legacy endpoint blocked so an intern cannot upload a project
     # directly into the admin/final-submission channel.
     if not role_required("intern"):
-        flash("Only interns can upload files to a mentor.", "danger")
+        flash("Only employees can upload files to Admin.", "danger")
         return redirect(url_for("home"))
     flash("Intern files must be uploaded to your mentor using the Upload to mentor button.", "warning")
     return redirect(url_for("view_task", task_id=task_id))
@@ -2236,4 +2322,4 @@ def download_project(task_id):
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1")

@@ -6,7 +6,7 @@
     <div><span class="eyebrow">People directory</span><h1>{{ 'Edit mentor details' if mentor else 'Add a new mentor' }}</h1></div>
     <a class="history-back-button btn btn-outline-secondary" href="#"><i class="bi bi-arrow-left"></i> Back to mentors</a>
   </div>
-  <form method="post" enctype="multipart/form-data" class="card form-card compact-form-card">
+  <form method="post" enctype="multipart/form-data" class="card form-card compact-form-card"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="card-body p-4 p-lg-4">
       <div class="row g-3">
         <div class="col-md-6"><label class="form-label">Mentor ID</label><input class="form-control" name="id" value="{{ mentor.id if mentor else next_mentor_id }}" readonly></div>

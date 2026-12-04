@@ -32,7 +32,7 @@ def initialize_database():
                 joining_date TEXT NOT NULL,
                 duration_months INTEGER NOT NULL DEFAULT 0,
                 end_date TEXT,
-                employment_status TEXT NOT NULL DEFAULT 'Active Intern',
+                employment_status TEXT NOT NULL DEFAULT 'Active',
                 assigned_mentor TEXT,
                 FOREIGN KEY (assigned_mentor) REFERENCES mentors(id) ON DELETE SET NULL
             );
@@ -75,7 +75,7 @@ def initialize_database():
         if "end_date" not in columns:
             connection.execute("ALTER TABLE interns ADD COLUMN end_date TEXT")
         if "employment_status" not in columns:
-            connection.execute("ALTER TABLE interns ADD COLUMN employment_status TEXT NOT NULL DEFAULT 'Active Intern'")
+            connection.execute("ALTER TABLE interns ADD COLUMN employment_status TEXT NOT NULL DEFAULT 'Active'")
 
 
 def _load_legacy_json(filename):

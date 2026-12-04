@@ -2,8 +2,16 @@
   {
     "id": "admin01",
     "username": "desflyer",
-    "password": "pbkdf2_sha256$b521b8fe4cd483b43dcadf682a11ba1c$0af6714466f31edb20776839677c2c3272603c5a511bd39be56fd71544abffcd",
+    "password": "pbkdf2_sha256$0a74f13dea09e1fe618dfe5e308a3ca7$7113e84592494d790ca9aa78282c1e28a34d49768251098071b39413b4dae577",
     "role": "admin",
     "email": "admin@internshiptracker.local"
+  },
+  {
+    "id": "19adca760a",
+    "username": "subash",
+    "email": "subash@gmail.com",
+    "password": "pbkdf2_sha256$5945b32fd3c0f27f34af901fae59e449$cc13634153046a63baf5b0f57879a55b00a078974406672a3ecab66aac4c7508",
+    "role": "intern",
+    "intern_id": "DFE002"
   }
 ]

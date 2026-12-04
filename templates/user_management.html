@@ -2,25 +2,25 @@
 {% block title %}User Management{% endblock %}
 {% block content %}
 <div class="page-heading">
-  <div><span class="eyebrow">Admin only</span><h1>User management</h1><p class="text-muted">Create and manage login accounts for admins, mentors, and interns.</p></div>
+  <div><span class="eyebrow">Admin only</span><h1>User management</h1><p class="text-muted">Create and manage admin and employee login accounts.</p></div>
 </div>
 <div class="row g-4 user-management-row">
   <div class="col-lg-5">
     <div class="card users-create-card"><div class="card-body p-4">
       <span class="eyebrow">Create account</span><h3 class="mt-2 mb-4">New user</h3>
-      <form method="post">
+      <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="mb-3"><label class="form-label">Username</label><input class="form-control" name="username" placeholder="e.g. arun123" required></div>
         <div class="mb-3"><label class="form-label">Email</label><input class="form-control" type="email" name="email" placeholder="user@example.com" required></div>
         <div class="mb-3"><label class="form-label">Password</label><input class="form-control" type="password" name="password" minlength="6" placeholder="At least 6 characters" required></div>
-        <div class="mb-3"><label class="form-label">Role</label><select class="form-select" id="createRole" name="role" onchange="showProfile('createRole','createProfileWrap','createProfile')" required><option value="">Select role</option><option value="admin">Admin</option><option value="mentor">Mentor</option><option value="intern">Intern</option></select></div>
-        <div class="mb-3 d-none" id="createProfileWrap"><label class="form-label" id="createProfileLabel">Profile</label><select class="form-select" name="profile_id" id="createProfile"><option value="">Select profile</option>{% for mentor in mentors %}<option class="mentor-option" value="{{ mentor.id }}">{{ mentor.name }}</option>{% endfor %}{% for intern in interns %}<option class="intern-option" value="{{ intern.id }}">{{ intern.name }} ({{ intern.id }})</option>{% endfor %}</select></div>
+        <div class="mb-3"><label class="form-label">Role</label><select class="form-select" id="createRole" name="role" onchange="showProfile('createRole','createProfileWrap','createProfile')" required><option value="">Select role</option><option value="admin">Admin</option><option value="employee">Employee</option></select></div>
+        <div class="mb-3 d-none" id="createProfileWrap"><label class="form-label" id="createProfileLabel">Employee profile</label><select class="form-select" name="profile_id" id="createProfile"><option value="">Select employee</option>{% for intern in interns %}<option class="employee-option" value="{{ intern.id }}">{{ intern.name }} ({{ intern.id }})</option>{% endfor %}</select></div>
         <button class="btn btn-primary w-100" type="submit"><i class="bi bi-person-plus"></i> Create account</button>
       </form>
     </div></div>
   </div>
   <div class="col-lg-7">
     <div class="card table-card users-table-card"><div class="table-responsive users-table-scroll"><table class="table align-middle mb-0"><thead><tr><th>Username</th><th>Email</th><th>Role</th><th class="user-actions-heading">Actions</th></tr></thead><tbody>
-    {% for user in users %}<tr><td><strong>{{ user.username }}</strong></td><td>{{ user.email }}</td><td><span class="user-role {{ user.role }}">{{ user.role|upper }}</span></td><td class="user-actions-cell"><div class="user-action-buttons"><a class="btn btn-sm btn-light user-action-icon" href="{{ url_for('edit_user', user_id=user.id) }}" title="Edit" aria-label="Edit user"><i class="bi bi-pencil"></i></a><form method="post" action="{{ url_for('delete_user', user_id=user.id) }}" class="delete-record-form" data-delete-name="{{ user.username }}'s account" data-delete-message="This will permanently delete this login account."><button class="btn btn-sm btn-light user-action-icon user-delete-button" type="submit" title="Delete" aria-label="Delete user"><i class="bi bi-trash"></i></button></form></div></td></tr>
+    {% for user in users %}<tr><td><strong>{{ user.username }}</strong></td><td>{{ user.email }}</td><td><span class="user-role {{ user.role }}">{{ 'EMPLOYEE · REASSIGN' if user.role == 'mentor' else ('EMPLOYEE' if user.role == 'intern' else user.role|upper) }}</span></td><td class="user-actions-cell"><div class="user-action-buttons"><a class="btn btn-sm btn-light user-action-icon" href="{{ url_for('edit_user', user_id=user.id) }}" title="Edit" aria-label="Edit user"><i class="bi bi-pencil"></i></a><form method="post" action="{{ url_for('delete_user', user_id=user.id) }}" class="delete-record-form" data-delete-name="{{ user.username }}'s account" data-delete-message="This will permanently delete this login account."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-light user-action-icon user-delete-button" type="submit" title="Delete" aria-label="Delete user"><i class="bi bi-trash"></i></button></form></div></td></tr>
     {% else %}<tr><td colspan="4" class="empty-state">No login accounts found.</td></tr>{% endfor %}
     </tbody></table></div></div>
   </div>
@@ -32,12 +32,12 @@ function showProfile(roleId, wrapId, selectId) {
   const wrap = document.getElementById(wrapId);
   const select = document.getElementById(selectId);
   const label = document.getElementById('createProfileLabel');
-  const needsProfile = role === 'mentor' || role === 'intern';
+  const needsProfile = role === 'employee';
   wrap.classList.toggle('d-none', !needsProfile);
   select.required = needsProfile;
-  if (label) label.textContent = role === 'mentor' ? 'Mentor profile' : 'Intern profile';
+  if (label) label.textContent = 'Employee profile';
   [...select.options].forEach(o => {
-    if (o.value) o.hidden = !o.classList.contains(role + '-option');
+    if (o.value) o.hidden = !o.classList.contains('employee-option');
   });
   if (!needsProfile) select.value = '';
 }

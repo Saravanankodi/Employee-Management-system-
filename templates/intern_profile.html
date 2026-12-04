@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Intern Profile{% endblock %}
+{% block title %}Employee Profile{% endblock %}
 {% block content %}
 <div class="page-heading">
   <div>
     <span class="eyebrow">People directory</span>
     <h1>{{ intern.name }}</h1>
-    <p class="text-muted">Detailed intern profile and assigned task progress.</p>
+    <p class="text-muted">Detailed employee profile and assigned task progress.</p>
   </div>
   <div class="d-flex gap-2">
     {% if intern.document %}<a class="btn btn-primary" href="{{ url_for('download_document', kind='intern', item_id=intern.id) }}"><i class="bi bi-file-earmark-arrow-down"></i> Download document</a>{% else %}<button class="btn btn-primary" type="button" disabled title="No document uploaded"><i class="bi bi-file-earmark"></i> No document uploaded</button>{% endif %}
-    <a class="history-back-button btn btn-outline-secondary" href="#"><i class="bi bi-arrow-left"></i> Back to interns</a>
+    <a class="history-back-button btn btn-outline-secondary" href="#"><i class="bi bi-arrow-left"></i> Back to employees</a>
   </div>
 </div>
 
@@ -19,19 +19,16 @@
       <div class="card-body p-4">
         <div class="d-flex align-items-center gap-3 mb-4">
           <div class="avatar">{{ intern.name[:1]|upper }}</div>
-          <div><span class="eyebrow">Intern profile</span><h2 class="h4 mb-0">{{ intern.name }}</h2></div>
+          <div><span class="eyebrow">Employee profile</span><h2 class="h4 mb-0">{{ intern.name }}</h2></div>
         </div>
         <dl class="row small mb-0">
-          <dt class="col-sm-4 text-muted">Intern ID</dt><dd class="col-sm-8">{{ intern.id }}</dd>
-          <dt class="col-sm-4 text-muted">Intern Name</dt><dd class="col-sm-8">{{ intern.name }}</dd>
+          <dt class="col-sm-4 text-muted">Employee ID</dt><dd class="col-sm-8">{{ intern.id }}</dd>
+          <dt class="col-sm-4 text-muted">Employee Name</dt><dd class="col-sm-8">{{ intern.name }}</dd>
           <dt class="col-sm-4 text-muted">Email</dt><dd class="col-sm-8">{{ intern.email }}</dd>
           <dt class="col-sm-4 text-muted">Phone Number</dt><dd class="col-sm-8">{{ intern.phone }}</dd>
           <dt class="col-sm-4 text-muted">Department</dt><dd class="col-sm-8">{{ intern.department }}</dd>
-          <dt class="col-sm-4 text-muted">Mentor</dt><dd class="col-sm-8">{{ mentor.name if mentor else 'Unassigned' }}</dd>
-          <dt class="col-sm-4 text-muted">Duration</dt><dd class="col-sm-8">{{ intern.duration_months }} months</dd>
           <dt class="col-sm-4 text-muted">Start Date</dt><dd class="col-sm-8">{{ intern.joining_date }}</dd>
-          <dt class="col-sm-4 text-muted">End Date</dt><dd class="col-sm-8">{{ intern.end_date or 'Not set' }}</dd>
-          <dt class="col-sm-4 text-muted">Status</dt><dd class="col-sm-8"><span class="badge {{ 'status-active' if intern.employment_status == 'Active Intern' else 'status-past' }}">{{ intern.employment_status }}</span></dd>
+          <dt class="col-sm-4 text-muted">Status</dt><dd class="col-sm-8"><span class="badge {{ 'status-active' if intern.employment_status == 'Active' else 'status-past' }}">{{ intern.employment_status }}</span></dd>
         </dl>
       </div>
     </section>

@@ -1,30 +1,20 @@
 {% extends "base.html" %}
 {% block title %}My DASHBOARD{% endblock %}
 {% block content %}
-<div class="page-heading"><div><span class="eyebrow workspace-label">Intern workspace</span><h1>Welcome, {{ intern.name }}.</h1><p class="text-muted">Track your internship tasks, project submissions, and progress.</p></div></div>
+<div class="page-heading"><div><span class="eyebrow workspace-label">Employee workspace</span><h1>Welcome, {{ intern.name }}.</h1><p class="text-muted">Track your assigned tasks, project submissions, and progress.</p></div></div>
 <div class="row g-3 mb-4">
 {% for label, value, icon, tone in [('My tasks', intern.total_tasks, 'list-check', 'violet'),('Completed', intern.completed_tasks, 'check-circle-fill', 'green'),('Start', intern.start_tasks, 'hourglass-split', 'amber'),('In progress', intern.in_progress_tasks, 'arrow-repeat', 'cyan'),('Not completed', intern.not_completed_tasks, 'x-circle-fill', 'red'),('Progress', intern.progress ~ '%', 'graph-up-arrow', 'blue')] %}
 <div class="col-6 col-xl-2"><div class="metric-card"><div class="metric-icon {{ tone }}"><i class="bi bi-{{ icon }}"></i></div><strong>{{ value }}</strong><span>{{ label }}</span></div></div>
 {% endfor %}
 </div>
 
-<!-- Mentor Tasks cards: separate from the Admin task cards above. -->
-<div class="section-title"><div><span class="eyebrow">Mentor work</span><h2>Mentor tasks</h2></div></div>
-<div class="row g-3 mb-4">
-{% for label, value, icon, tone in [('Mentor tasks', mentor_card_stats.tasks, 'list-check', 'violet'),('Completed', mentor_card_stats.completed, 'check-circle-fill', 'green'),('Start', mentor_card_stats.start, 'hourglass-split', 'amber'),('In progress', mentor_card_stats.in_progress, 'arrow-repeat', 'cyan'),('Not completed', mentor_card_stats.not_completed, 'x-circle-fill', 'red'),('Progress', mentor_card_stats.progress ~ '%', 'graph-up-arrow', 'blue')] %}
-<div class="col-6 col-xl-2"><div class="metric-card"><div class="metric-icon {{ tone }}"><i class="bi bi-{{ icon }}"></i></div><strong>{{ value }}</strong><span>{{ label }}</span></div></div>
-{% endfor %}
-</div>
-
 <div class="row g-4 mb-4">
-  <div class="col-lg-5"><div class="card dashboard-panel h-100"><div class="card-body p-4"><span class="eyebrow">Our internship</span><h2>{{ intern.name }}</h2>
+  <div class="col-lg-5"><div class="card dashboard-panel h-100"><div class="card-body p-4"><span class="eyebrow">Employee profile</span><h2>{{ intern.name }}</h2>
     <dl class="row small mt-4 mb-0">
-      <dt class="col-5 text-muted">Intern ID</dt><dd class="col-7">{{ intern.id }}</dd>
+      <dt class="col-5 text-muted">Employee ID</dt><dd class="col-7">{{ intern.id }}</dd>
       <dt class="col-5 text-muted">Department</dt><dd class="col-7">{{ intern.department }}</dd>
-      <dt class="col-5 text-muted">Mentor</dt><dd class="col-7">{{ mentor.name if mentor else 'Unassigned' }}</dd>
       <dt class="col-5 text-muted">Joining date</dt><dd class="col-7">{{ intern.joining_date }}</dd>
-      <dt class="col-5 text-muted">Ending date</dt><dd class="col-7">{{ intern.end_date or 'Not set' }}</dd>
-      <dt class="col-5 text-muted">Status</dt><dd class="col-7"><span class="badge {{ 'status-active' if intern.employment_status == 'Active Intern' else 'status-past' }}">{{ intern.employment_status }}</span></dd>
+      <dt class="col-5 text-muted">Status</dt><dd class="col-7"><span class="badge {{ 'status-active' if intern.employment_status == 'Active' else 'status-past' }}">{{ intern.employment_status }}</span></dd>
     </dl>
   </div></div></div>
   <div class="col-lg-7"><div class="card dashboard-panel h-100"><div class="card-body p-4"><div class="d-flex justify-content-between"><div><span class="eyebrow">Automatic progress</span><h2>Completion</h2></div><div class="big-progress">{{ intern.progress }}%</div></div><div class="progress progress-lg my-4"><div class="progress-bar" style="width:{{ intern.progress }}%"></div></div><p class="text-muted small mb-0">Progress is calculated automatically from completed tasks.</p></div></div></div>
@@ -41,17 +31,16 @@
       <td class="deadline-cell">{{ task.deadline_display }}</td><td><span class="priority-{{ task.priority|lower }}">{{ task.priority }}</span></td>
       <td>
         <span class="status status-{{ task.view_status|lower|replace(' ', '-') }}">{{ task.view_status }}</span>
-        {% if task.mentor_pending %}<div class="small text-warning mt-1">Awaiting mentor confirmation</div>{% endif %}
       </td>
       <td class="table-actions">
         <a class="btn btn-sm btn-light icon-action" title="View task" aria-label="View task" href="{{ url_for('view_task', task_id=task.id) }}"><i class="bi bi-eye"></i></a>
-        <form method="post" action="{{ url_for('update_intern_task_status', task_id=task.id) }}" class="d-inline-flex align-items-center gap-1 ms-1">
+        <form method="post" action="{{ url_for('update_intern_task_status', task_id=task.id) }}" class="d-inline-flex align-items-center gap-1 ms-1"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <select class="form-select form-select-sm" name="status" aria-label="Update task status">
             {% for status in ['Start', 'In Progress', 'Completed', 'Not Completed'] %}
-            <option value="{{ status }}" {{ 'selected' if task.intern_status|default(task.view_status) == status else '' }}>{{ status }}</option>
+            <option value="{{ status }}" {{ 'selected' if task.view_status == status else '' }}>{{ status }}</option>
             {% endfor %}
           </select>
-          <button class="btn btn-sm btn-primary" type="submit" title="Send status to mentor">Update</button>
+          <button class="btn btn-sm btn-primary" type="submit" title="Update task status">Update</button>
         </form>
       </td>
     </tr>
