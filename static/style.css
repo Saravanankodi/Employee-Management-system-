@@ -6356,41 +6356,76 @@ body .mentor-filter-row .btn:not(.btn-sm):not(.icon-action):not(.notification-bu
     padding: 16px !important;
   }
 
-  body .task-detail-overview .task-detail-meta {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  body .task-detail-meta {
+    grid-template-columns: minmax(0, 1fr) !important;
     align-items: start !important;
-    gap: 12px 14px !important;
+    gap: 0 !important;
+    width: min(100%, 320px) !important;
+    margin-right: auto !important;
+    margin-left: auto !important;
   }
 
-  body .task-detail-overview .task-detail-meta > div {
-    display: flex !important;
-    flex-direction: column !important;
+  body .task-detail-meta > div {
+    display: grid !important;
+    grid-template-columns: minmax(82px, .8fr) minmax(0, 1.2fr) !important;
     align-items: center !important;
-    justify-content: flex-start !important;
     min-width: 0 !important;
-    gap: 2px !important;
-    text-align: center !important;
-    overflow-wrap: anywhere;
+    gap: 12px !important;
+    padding: 8px 0 !important;
+    border-bottom: 1px solid var(--line) !important;
+    text-align: left !important;
+    overflow-wrap: anywhere !important;
   }
 
-  body .task-detail-overview .task-detail-meta > div:last-child {
-    grid-column: 1 / -1 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: flex-start !important;
-    align-items: center !important;
-    gap: 2px !important;
-    margin-top: 2px !important;
-    padding-top: 9px !important;
-    border-top: 1px solid var(--line) !important;
+  body .task-detail-meta > div:last-child {
+    border-bottom: 0 !important;
   }
 
-  body .task-detail-overview .task-detail-meta > div:last-child small {
+  body .task-detail-meta small {
     margin: 0 !important;
+    text-align: left !important;
   }
 
-  body .task-detail-overview .task-detail-meta > div:last-child strong {
-    text-align: center !important;
+  body .task-detail-meta strong,
+  body .task-detail-meta > div > span {
+    min-width: 0 !important;
+    text-align: left !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  body .employee-detail-list {
+    display: grid !important;
+    grid-template-columns: minmax(82px, .8fr) minmax(0, 1.2fr) !important;
+    width: 100% !important;
+    max-width: 320px !important;
+    margin-right: auto !important;
+    margin-left: auto !important;
+    gap: 0 !important;
+  }
+
+  body .employee-detail-list > dt,
+  body .employee-detail-list > dd {
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 8px 0 !important;
+    padding-right: 0 !important;
+    padding-left: 0 !important;
+    border-bottom: 1px solid var(--line) !important;
+  }
+
+  body .employee-detail-list > dt {
+    font-weight: 600 !important;
+  }
+
+  body .employee-detail-list > dd {
+    min-width: 0 !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  body .employee-detail-list > dt:nth-last-of-type(1),
+  body .employee-detail-list > dd:last-child {
+    border-bottom: 0 !important;
   }
 
   body .intern-profile-heading .intern-profile-actions {
@@ -6404,5 +6439,65 @@ body .mentor-filter-row .btn:not(.btn-sm):not(.icon-action):not(.notification-bu
     width: 100% !important;
     min-width: 0 !important;
     white-space: nowrap !important;
+  }
+}
+
+/* Compact page-header actions on phones without changing desktop buttons. */
+@media (max-width: 767.98px) {
+  body .page-heading .btn:not(.btn-sm):not(.icon-action):not(.notification-button),
+  body .page-heading .btn.btn-sm {
+    min-width: 0 !important;
+    min-height: 40px !important;
+    height: auto !important;
+    padding: 8px 10px !important;
+    font-size: .78rem !important;
+    line-height: 1.2 !important;
+    gap: 6px !important;
+    white-space: nowrap !important;
+  }
+
+  body .page-heading > .d-flex {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    gap: 8px !important;
+  }
+
+  body .page-heading > .d-flex > .btn:not(.btn-sm):not(.icon-action):not(.notification-button),
+  body .page-heading > .d-flex > .btn.btn-sm {
+    flex: 1 1 0 !important;
+    width: 0 !important;
+    max-width: 100% !important;
+    padding-right: 6px !important;
+    padding-left: 6px !important;
+    font-size: .74rem !important;
+  }
+
+  body .page-heading > .d-flex.intern-profile-actions {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  body .page-heading > .d-flex.intern-profile-actions > .btn:not(.btn-sm):not(.icon-action):not(.notification-button),
+  body .page-heading > .d-flex.intern-profile-actions > .btn.btn-sm {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    font-size: .78rem !important;
+  }
+
+  body .page-heading > a.history-back-button:not(.btn-sm):not(.icon-action):not(.notification-button) {
+    align-self: flex-end !important;
+    width: max-content !important;
+    max-width: 100% !important;
+    flex: 0 0 auto !important;
+  }
+
+  body .page-heading > a.assign-task-action:not(.btn-sm):not(.icon-action):not(.notification-button),
+  body .page-heading > a.add-person-action:not(.btn-sm):not(.icon-action):not(.notification-button) {
+    align-self: flex-end !important;
+    width: max-content !important;
+    max-width: 100% !important;
+    flex: 0 0 auto !important;
   }
 }
