@@ -1,0 +1,12 @@
+[
+  {
+    "id": "DFM001",
+    "name": "subash",
+    "email": "subash@gmail.com",
+    "phone": "9876543210",
+    "departments": [
+      "Python Development"
+    ],
+    "department": "Python Development"
+  }
+]

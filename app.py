@@ -30,9 +30,21 @@ UPLOADS_DIR.mkdir(exist_ok=True)
 DOC_UPLOAD_DIR.mkdir(exist_ok=True)
 PROJECT_UPLOAD_DIR.mkdir(exist_ok=True)
 INTERN_FILES_DIR.mkdir(exist_ok=True)
-INTERNS_FILE = BASE_DIR / "interns.json"
+LEGACY_DIR = BASE_DIR / "legacy"
+LEGACY_DIR.mkdir(exist_ok=True)
+EMPLOYEES_FILE = BASE_DIR / "employees.json"
+LEGACY_INTERNS_FILE = BASE_DIR / "interns.json"
+# Upgrade older checkouts without discarding their employee records.
+if not EMPLOYEES_FILE.exists() and LEGACY_INTERNS_FILE.exists():
+    EMPLOYEES_FILE.write_bytes(LEGACY_INTERNS_FILE.read_bytes())
+# Keep the legacy variable name as an internal compatibility alias for the
+# existing employee/task record fields; the active data file is employees.json.
+INTERNS_FILE = EMPLOYEES_FILE
 TASKS_FILE = BASE_DIR / "tasks.json"
-MENTORS_FILE = BASE_DIR / "mentors.json"
+MENTORS_FILE = LEGACY_DIR / "mentors.json"
+LEGACY_MENTORS_FILE = BASE_DIR / "mentors.json"
+if not MENTORS_FILE.exists() and LEGACY_MENTORS_FILE.exists():
+    MENTORS_FILE.write_bytes(LEGACY_MENTORS_FILE.read_bytes())
 USERS_FILE = BASE_DIR / "users.json"
 NOTIFICATIONS_FILE = BASE_DIR / "notifications.json"
 STATUSES = ("Start", "In Progress", "Completed", "Not Completed")
@@ -983,26 +995,8 @@ def intern_mentor_tasks():
     if not role_required("intern"):
         flash("Employee access is required.", "danger")
         return redirect(url_for("home"))
-    interns, tasks, _ = get_data()
-    user = current_user()
-    intern_id = user.get("intern_id")
-    parent_titles = {t.get("id"): t.get("title", "") for t in tasks}
-    mentor_tasks = []
-    for task in tasks:
-        assigned = task.get("assigned_intern_ids") or [task.get("intern_id")]
-        if intern_id in assigned and task.get("created_by_role") == "mentor":
-            parent = next((p for p in tasks if p.get("id") == task.get("parent_task_id") and
-                           p.get("created_by_role", "admin") == "admin"), None)
-            row = {
-                **task,
-                "parent_task_title": task.get("parent_task_title") or parent_titles.get(task.get("parent_task_id"), ""),
-                "parent_final_project_file": parent.get("final_project_file") if parent else None,
-                "deadline_display": format_task_date(task.get("deadline")),
-                "view_status": task_status_for_role(task, "intern", intern_id),
-                "overdue": is_overdue(task),
-            }
-            mentor_tasks.append(row)
-    return render_template("intern_mentor_tasks.html", mentor_tasks=mentor_tasks)
+    flash("There are no mentor-assigned tasks in the Employee workflow.", "info")
+    return redirect(url_for("intern_dashboard"))
 
 
 @app.route("/interns")

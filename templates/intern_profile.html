@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Employee Profile{% endblock %}
 {% block content %}
-<div class="page-heading">
+<div class="page-heading intern-profile-heading">
   <div>
     <span class="eyebrow">People directory</span>
     <h1>{{ intern.name }}</h1>
     <p class="text-muted">Detailed employee profile and assigned task progress.</p>
   </div>
-  <div class="d-flex gap-2">
+  <div class="d-flex gap-2 intern-profile-actions">
     {% if intern.document %}<a class="btn btn-primary" href="{{ url_for('download_document', kind='intern', item_id=intern.id) }}"><i class="bi bi-file-earmark-arrow-down"></i> Download document</a>{% else %}<button class="btn btn-primary" type="button" disabled title="No document uploaded"><i class="bi bi-file-earmark"></i> No document uploaded</button>{% endif %}
     <a class="history-back-button btn btn-outline-secondary" href="#"><i class="bi bi-arrow-left"></i> Back to employees</a>
   </div>

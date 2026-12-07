@@ -1,6 +1,6 @@
 # Employee Management System
 
-A Flask web application for managing employees and their work through two roles: **Admin** and **Employee**. It keeps the existing JSON-backed project data and uploaded files while presenting a direct employee management workflow with no mentor role.
+A Flask web application for managing employees and their work through two roles: **Admin** and **Employee**. It keeps the JSON-backed project data and uploaded files while presenting a direct employee management workflow with no mentor role.
 
 ## Roles
 
@@ -28,8 +28,8 @@ Set `FLASK_SECRET_KEY` to a long, random value before starting the app if you ne
 
 ## Data and compatibility
 
-Employee records and task assignments retain the existing JSON format for compatibility with the project data. The public UI calls these records employees; the legacy internal `intern` field names are retained by the current app implementation.
+Employee records are stored in `employees.json`. Existing task and account data still uses a few legacy `intern` field names internally for compatibility; the application UI and login roles use **Employee**. Old internship tracker and mentor data files are kept in `legacy/` and are not part of the Admin/Employee workflow.
 
 ## Stack
 
-Python, Flask, Jinja, Bootstrap, JSON, SQLite initialization script, and ReportLab.
+Python, Flask, Jinja, Bootstrap, JSON, and ReportLab.

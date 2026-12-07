@@ -1,35 +1,26 @@
-# Internship Tracker - Login and User Management
+# Employee Login and User Management
+
+## Roles
+
+The application has two login roles: **Admin** and **Employee**. Mentor accounts and mentor dashboards are not part of the active application.
 
 ## Login
-The login page accepts either the username or email address, plus the password. Select the correct role: Admin, Mentor, or Intern.
+
+Sign in with the username or email address and password created by the administrator. Employee accounts are linked to an employee profile.
 
 ## Admin user management
-After logging in as an admin, open **Users** in the navigation bar or visit `/admin/users`.
 
-The admin can:
-- Create login accounts
-- Edit username and email
-- Change role
-- Link a Mentor account to a mentor profile
-- Link an Intern account to an intern profile
-- Change a user's password
-- Delete other user accounts
-
-The currently logged-in admin account cannot delete itself.
+After logging in as an admin, open **Users** in the navigation or visit `/admin/users`. Admins can create and edit accounts, link an account to an employee profile, set a new password, and delete other accounts. An admin cannot delete the account currently in use.
 
 ## Password storage
+
 Passwords are stored as PBKDF2-SHA256 hashes in `users.json`, not as plain text.
 
+## Data files
 
-## Recent UI and workflow updates
+- `employees.json` stores employee profiles.
+- `tasks.json` stores task assignments and progress.
+- `users.json` stores Admin and Employee login accounts.
+- `notifications.json` stores application notifications.
 
-- Login alerts automatically disappear after 3 seconds.
-- Fixed/sticky navigation is used across authenticated pages.
-- Admin has a dedicated **Mentors** navigation page; mentor creation includes ID, name, email, phone, department, and document upload.
-- Intern creation/editing includes a department dropdown, ending date, mentor assignment, and document upload.
-- Intern and task tables use their own scroll areas so long tables do not force the whole page to scroll.
-- Admin intern listing sorts active interns before past interns.
-- Progress reports support name search, department filtering, Intern/Mentor filtering, and individual PDF downloads.
-- Tasks have automatic Task IDs, departments, and department-based intern filtering.
-- Mentors choose an admin-created project when assigning work; the selected project supplies the task title.
-- Interns can upload a project `.zip` file for each assigned task and download the submitted file.
+The original internship tracker, mentor records, and SQLite prototype are kept in `legacy/` for reference. The Flask application starts from `app.py` and does not use the old CLI tracker or SQLite database.
