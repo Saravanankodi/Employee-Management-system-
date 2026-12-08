@@ -1543,18 +1543,20 @@ body.login-page .login-role-group { width: 100%; }
   line-height: 1;
 }
 
-/* Readable data values and prominent task action controls. */
-.table tbody td {
-  font-size: 1.1rem !important;
-  line-height: 1.35;
-}
+/* Readable data values and prominent task action controls for tablet/desktop. */
+@media (min-width: 601px) {
+  .table tbody td {
+    font-size: 1.1rem !important;
+    line-height: 1.35;
+  }
 
-.task-table-scroll tbody td {
-  font-size: 1.2rem !important;
-  line-height: 1.35;
-  padding-top: 13px;
-  padding-bottom: 13px;
-  vertical-align: middle;
+  .task-table-scroll tbody td {
+    font-size: 1.2rem !important;
+    line-height: 1.35;
+    padding-top: 13px;
+    padding-bottom: 13px;
+    vertical-align: middle;
+  }
 }
 
 .center-column {
@@ -2026,10 +2028,6 @@ body footer {
   color: #19212a !important;
 }
 
-body {
-  font-size: 1.15rem;
-}
-
 body p,
 body li,
 body label,
@@ -2045,18 +2043,12 @@ body .form-text,
 body .text-muted,
 body .small,
 body small {
-  font-size: 1.05rem !important;
   color: #19212a !important;
 }
-
-body h1 { font-size: 2.5rem; }
-body h2 { font-size: 1.85rem; }
-body h3 { font-size: 1.5rem; }
 
 body .table thead th,
 body .form-label,
 body .eyebrow {
-  font-size: 1.05rem !important;
   font-weight: 700 !important;
   color: #19212a !important;
 }
@@ -2070,6 +2062,37 @@ body .card select,
 body .card textarea {
   font-weight: 400 !important;
   color: #19212a !important;
+}
+
+/* Keep the larger readability scale on tablet and desktop only. Mobile has its
+   own compact scale below, so these important sizes do not override it. */
+@media (min-width: 601px) {
+  body { font-size: 1.15rem; }
+
+  body p,
+  body li,
+  body label,
+  body input,
+  body select,
+  body textarea,
+  body button,
+  body .btn,
+  body .nav-link,
+  body .table,
+  body .card,
+  body .form-text,
+  body .text-muted,
+  body .small,
+  body small,
+  body .table thead th,
+  body .form-label,
+  body .eyebrow {
+    font-size: 1.05rem !important;
+  }
+
+  body h1 { font-size: 2.5rem; }
+  body h2 { font-size: 1.85rem; }
+  body h3 { font-size: 1.5rem; }
 }
 
 .app-nav,
@@ -2529,15 +2552,16 @@ body .eyebrow {
   vertical-align: middle !important;
 }
 
-/* Allocation table headers: match the reference table header size only. */
-.allocation-table-wrap .allocation-table thead th {
-  font-size: .88rem !important;
+/* Allocation table desktop heading scale; mobile uses the compact table scale. */
+@media (min-width: 601px) {
+  .allocation-table-wrap .allocation-table thead th { font-size: .88rem !important; }
+  .tasks-page .allocation-table thead th { font-size: .88rem !important; }
 }
 
 /* Tasks page: keep the tables visually consistent with the dashboard and aligned across all columns. */
 .tasks-page .allocation-table-wrap { overflow-x: hidden !important; }
 .tasks-page .allocation-table { width: 100% !important; table-layout: fixed !important; }
-.tasks-page .allocation-table thead th { white-space: nowrap !important; font-size: .88rem !important; }
+.tasks-page .allocation-table thead th { white-space: nowrap !important; }
 .tasks-page .allocation-table tbody td { vertical-align: middle !important; }
 .tasks-page .allocation-table tbody td:nth-child(5) strong,
 .tasks-page .allocation-table.mentor-allocation-table tbody td:nth-child(5) strong {
@@ -2685,17 +2709,17 @@ body .table tbody td strong {
 }
 
 
-/* FINAL TABLE HEADER + DATE ALIGNMENT FIX
-   Match the larger dashboard table header size across every table.
-   Keep all deadline/date values on one line. */
-body .table thead th,
-body .allocation-table-wrap .allocation-table thead th {
-  font-size: 1.05rem !important;
-  font-weight: 800 !important;
-  white-space: nowrap !important;
-  overflow-wrap: normal !important;
-  word-break: normal !important;
-  line-height: 1.2 !important;
+/* Desktop table heading scale; phones use the compact scrollable-table scale. */
+@media (min-width: 601px) {
+  body .table thead th,
+  body .allocation-table-wrap .allocation-table thead th {
+    font-size: 1.05rem !important;
+    font-weight: 800 !important;
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+    line-height: 1.2 !important;
+  }
 }
 
 body .table tbody td.deadline-cell,
@@ -5168,10 +5192,12 @@ body .tasks-page .allocation-table-wrap .allocation-table td:nth-child(5) {
   text-align: left !important;
   padding-left: 22px !important;
 }
-/* Tasks: normalize every textual value and badge to the same 15px size. */
-body .tasks-page .allocation-table tbody td,
-body .tasks-page .allocation-table tbody td :not(i):not(svg) {
-  font-size: 15px !important;
+/* Keep the larger task table data scale on tablet and desktop. */
+@media (min-width: 601px) {
+  body .tasks-page .allocation-table tbody td,
+  body .tasks-page .allocation-table tbody td :not(i):not(svg) {
+    font-size: 15px !important;
+  }
 }
 /* Task action icons: match the supplied light square buttons and generous gaps. */
 body .tasks-page .allocation-table-wrap .allocation-table td.task-actions {
@@ -5302,12 +5328,13 @@ body .tasks-page .allocation-table-wrap .allocation-table td.task-actions .task-
   body .tasks-page .allocation-table-wrap .allocation-table td.task-actions .task-action-buttons { gap: 4px !important; }
   body .tasks-page .allocation-table-wrap .allocation-table td.task-actions .task-action-buttons .btn { width: 32px !important; min-width: 32px !important; height: 36px !important; min-height: 36px !important; }
 }
-/* Interns and Tasks tables share one 15px data size, including badges and labels. */
-body .consistent-data-table tbody td,
-body .consistent-data-table tbody td :not(i):not(svg) { font-size: 15px !important; }
-/* Keep all table body data consistent across every page. */
-body table tbody td,
-body table tbody td :not(i):not(svg) { font-size: 15px !important; }
+/* Preserve the shared desktop/tablet table type size. */
+@media (min-width: 601px) {
+  body .consistent-data-table tbody td,
+  body .consistent-data-table tbody td :not(i):not(svg),
+  body table tbody td,
+  body table tbody td :not(i):not(svg) { font-size: 15px !important; }
+}
 /* Shared action dimensions for Tasks and Mentors, including their Delete buttons. */
 body .directory-actions .btn,
 body .tasks-page .allocation-table-wrap .allocation-table .task-action-buttons .btn {
@@ -6442,6 +6469,32 @@ body .mentor-filter-row .btn:not(.btn-sm):not(.icon-action):not(.notification-bu
   }
 }
 
+/* Employee information rows follow the same readable data scale as the admin tables. */
+body.employee-page .employee-detail-list {
+  font-size: .95rem !important;
+  line-height: 1.45 !important;
+}
+
+body.employee-page .employee-detail-list > dt,
+body.employee-page .employee-detail-list > dd {
+  margin-bottom: 0 !important;
+  padding-top: 7px !important;
+  padding-bottom: 7px !important;
+  line-height: 1.45 !important;
+}
+
+@media (max-width: 767.98px) {
+  body.employee-page .employee-detail-list {
+    font-size: .9rem !important;
+  }
+
+  body.employee-page .employee-detail-list > dt,
+  body.employee-page .employee-detail-list > dd {
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+  }
+}
+
 /* Compact page-header actions on phones without changing desktop buttons. */
 @media (max-width: 767.98px) {
   body .page-heading .btn:not(.btn-sm):not(.icon-action):not(.notification-button),
@@ -6500,4 +6553,195 @@ body .mentor-filter-row .btn:not(.btn-sm):not(.icon-action):not(.notification-bu
     max-width: 100% !important;
     flex: 0 0 auto !important;
   }
+}
+
+/* Shared compact layout for tablet and mobile. Desktop styles stay unchanged. */
+@media (max-width: 1024px) {
+  body {
+    --mobile-h1: 1.4rem;
+    --mobile-h2: 1.08rem;
+    --mobile-card-padding: 14px;
+    --mobile-main-top: 16px;
+    --mobile-form-gap: 14px;
+    min-width: 0;
+  }
+
+  main.container-fluid,
+  main.container-fluid > .row,
+  main.container-fluid [class*="col-"] { min-width: 0; }
+
+  main.container-fluid {
+    width: 100%;
+    padding-top: var(--mobile-main-top) !important;
+    padding-bottom: 20px !important;
+  }
+
+  body .page-heading { gap: 10px !important; margin-bottom: 18px !important; }
+  body:not(.login-page) .page-heading h1 {
+    font-size: var(--mobile-h1) !important;
+    line-height: 1.2 !important;
+  }
+  body:not(.login-page) :is(.section-title h2, .section-title h3, .dashboard-panel h2,
+      .dashboard-panel h3, .dashboard-panel h4, .card-body > h2, .card-body > h3,
+      .card-body > h4, .report-header h2) {
+    font-size: var(--mobile-h2) !important;
+    line-height: 1.3 !important;
+  }
+
+  body .section-title { gap: 10px; margin: 22px 0 12px !important; }
+  body .dashboard-panel { min-height: 0 !important; }
+  body :is(.card, .metric-card, .report-section) { border-radius: 10px; }
+  body .card-body { padding: var(--mobile-card-padding) !important; }
+  body .metric-card { min-height: 0; padding: 12px !important; gap: 6px; }
+  body .metric-card strong { font-size: 1.45rem !important; line-height: 1.1; }
+  body .big-progress { font-size: 1.7rem !important; }
+  body :is(.form-control, .form-select) { min-width: 0; }
+  body .form-card > .card-body > .row {
+    --bs-gutter-x: 18px;
+    --bs-gutter-y: var(--mobile-form-gap);
+  }
+
+  body :is(.table-scroll, .task-table-scroll, .intern-task-scroll,
+      .mentor-intern-task-scroll, .report-table-scroll, .report-detail-intern-scroll,
+      .intern-files-table-scroll, .users-table-scroll, .allocation-table-wrap,
+      .table-responsive) {
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+  }
+}
+
+/* Phone scale: compact spacing, clear hierarchy, and comfortable form controls. */
+@media (max-width: 600px) {
+  body {
+    font-size: .9rem !important;
+    --mobile-h1: 1.28rem;
+    --mobile-h2: 1rem;
+    --mobile-card-padding: 12px;
+    --mobile-main-top: 12px;
+    --mobile-form-gap: 10px;
+  }
+
+  main.container-fluid { padding-bottom: 16px !important; }
+  body .page-heading { gap: 7px !important; margin-bottom: 14px !important; }
+  body :is(.page-heading p, .card-body p, .report-section p) {
+    font-size: .78rem !important;
+    line-height: 1.45;
+  }
+  body :is(.eyebrow, .page-heading .eyebrow, .section-title .eyebrow) {
+    font-size: .7rem !important;
+    letter-spacing: .09em !important;
+  }
+  body:not(.login-page) :is(h2, h3, h4, h5) {
+    font-size: 1rem !important;
+    line-height: 1.3 !important;
+  }
+  body :is(.text-muted, .small, small, .form-text) { font-size: .78rem !important; }
+  body.dashboard-page .admin-dashboard-links a,
+  body.dashboard-page .admin-dashboard-links a span {
+    font-size: .8125rem !important;
+    line-height: 1.4 !important;
+  }
+  body .report-section { margin-bottom: 12px; padding: 12px !important; }
+  body .metric-card { padding: 8px !important; gap: 4px; }
+  body .metric-card strong { font-size: 1.15rem !important; }
+  body :is(.metric-card span, .form-label) { font-size: .72rem !important; }
+  body .metric-icon { width: 24px; height: 24px; }
+  body .big-progress { font-size: 1.2rem !important; }
+  body .mobile-user strong { font-size: .8rem !important; }
+
+  body .btn:not(.btn-sm):not(.icon-action):not(.notification-button) {
+    min-height: 36px;
+    padding: 6px 9px;
+    font-size: .8rem !important;
+    line-height: 1.25;
+  }
+  body :is(button, .btn) { font-size: .8rem !important; }
+  body :is(.form-control, .form-select) {
+    min-height: 40px;
+    padding: 8px 10px !important;
+    font-size: .9rem !important;
+  }
+  body textarea.form-control { min-height: 88px; }
+  body .people-form-page .card-body > .d-flex.justify-content-end.gap-2 > .btn {
+    min-width: 0 !important;
+    min-height: 38px !important;
+    height: auto !important;
+    padding: 7px 10px !important;
+    font-size: .8rem !important;
+  }
+
+  body table.mobile-card-table > thead > tr > th {
+    min-width: 88px !important;
+    padding: 8px 9px !important;
+    font-size: .74rem !important;
+  }
+  body table.mobile-card-table > tbody > tr > td,
+  body table.mobile-card-table > tbody > tr > td :not(i):not(svg) {
+    padding: 8px 9px !important;
+    font-size: .8rem !important;
+    line-height: 1.35 !important;
+  }
+  body table.mobile-card-table :is(.table-actions, .directory-actions) .btn,
+  body table.mobile-card-table .user-action-icon {
+    width: 36px !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+  }
+  body .page-heading > .d-flex { gap: 6px !important; }
+  body .page-heading > .d-flex > .btn:not(.btn-sm):not(.icon-action):not(.notification-button) {
+    min-height: 38px !important;
+    padding: 7px 6px !important;
+    font-size: .78rem !important;
+  }
+
+  body table.mobile-card-table > tbody > tr > td:nth-child(n),
+  body table.mobile-card-table > thead > tr > th:nth-child(n) {
+    padding: 6px 8px !important;
+  }
+  body .table :is(.table-actions, .directory-actions, .text-end) .btn i,
+  body .table .user-action-icon i,
+  body .tasks-page .task-action-buttons .btn i {
+    font-size: 16px !important;
+  }
+
+  body.login-page { padding: 10px 8px; }
+  body.login-page .login-card .card-body { padding: 20px 16px !important; }
+  body.login-page .login-title { font-size: 1.3rem !important; }
+  body.login-page :is(.login-input, .login-button) { min-height: 44px; height: 44px; }
+  body.login-page .login-button { font-size: .8rem !important; }
+}
+
+@media (max-width: 430px) {
+  body .mobile-menu-btn { width: 38px; height: 38px; font-size: 1.1rem !important; }
+  body .app-nav { padding: 8px 0; }
+  body .brand-name { font-size: .8rem !important; }
+  body .mobile-side-header { padding: 14px 12px; }
+  body :is(.mobile-side-links a, .mobile-logout) {
+    min-height: 44px;
+    padding: 9px 11px;
+    font-size: .8rem !important;
+  }
+  body .section-title { margin-top: 18px !important; }
+  body .section-title > :is(.btn, a.btn) {
+    min-height: 38px;
+    padding: 6px 8px;
+    font-size: .78rem !important;
+  }
+  body .task-detail-overview > .card-body { padding: 12px !important; }
+  body :is(.task-detail-meta > div, .employee-detail-list > dt, .employee-detail-list > dd) {
+    padding-top: 7px !important;
+    padding-bottom: 7px !important;
+    font-size: .82rem !important;
+  }
+}
+
+@media (max-width: 375px) {
+  main.container-fluid { padding-left: 10px !important; padding-right: 10px !important; }
+  body .container-fluid { --bs-gutter-x: 1rem; }
+  body .page-heading > .d-flex > .btn:not(.btn-sm):not(.icon-action):not(.notification-button) {
+    font-size: .75rem !important;
+  }
+  body .metric-card { padding: 9px !important; }
+  body :is(.table-card, .report-section) { border-radius: 8px; }
 }

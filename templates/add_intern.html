@@ -24,11 +24,12 @@
         <div class="col-md-6"><label class="form-label">Joining Date</label><input class="form-control" type="date" name="joining_date" value="{{ intern.joining_date if intern else '' }}" required></div>
 
         <div class="col-md-6"><label class="form-label">Status</label>
-          <select class="form-select" name="employment_status" required>
+          <select class="form-select" id="employmentStatus" name="employment_status" required>
             <option value="Active" {{ 'selected' if not intern or intern.employment_status == 'Active' else '' }}>Active</option>
             <option value="Inactive" {{ 'selected' if intern and intern.employment_status == 'Inactive' else '' }}>Inactive</option>
           </select>
         </div>
+        <div class="col-md-6{% if not intern or intern.employment_status != 'Inactive' %} d-none{% endif %}" id="endDateField"><label class="form-label">End Date <span class="text-muted fw-normal">(optional)</span></label><input class="form-control" type="date" name="end_date" value="{{ intern.end_date if intern else '' }}"></div>
         <div class="col-md-6"><label class="form-label">Employee Document <span class="text-muted fw-normal">(optional)</span></label>
           <div class="document-upload-row">
             <input class="form-control" type="file" name="document">
@@ -43,4 +44,11 @@
     </div>
   </form>
 </div>
+<script>
+const employmentStatus = document.getElementById('employmentStatus');
+const endDateField = document.getElementById('endDateField');
+employmentStatus.addEventListener('change', () => {
+  endDateField.classList.toggle('d-none', employmentStatus.value !== 'Inactive');
+});
+</script>
 {% endblock %}

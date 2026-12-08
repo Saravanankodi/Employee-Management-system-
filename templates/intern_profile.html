@@ -5,7 +5,7 @@
   <div>
     <span class="eyebrow">People directory</span>
     <h1>{{ intern.name }}</h1>
-    <p class="text-muted">Detailed employee profile and assigned task progress.</p>
+    <p class="text-muted">Detailed employee profile and assigned project progress.</p>
   </div>
   <div class="d-flex gap-2 intern-profile-actions">
     {% if intern.document %}<a class="btn btn-primary" href="{{ url_for('download_document', kind='intern', item_id=intern.id) }}"><i class="bi bi-file-earmark-arrow-down"></i> Download document</a>{% else %}<button class="btn btn-primary" type="button" disabled title="No document uploaded"><i class="bi bi-file-earmark"></i> No document uploaded</button>{% endif %}
@@ -21,13 +21,14 @@
           <div class="avatar">{{ intern.name[:1]|upper }}</div>
           <div><span class="eyebrow">Employee profile</span><h2 class="h4 mb-0">{{ intern.name }}</h2></div>
         </div>
-        <dl class="row small mb-0 employee-detail-list">
+        <dl class="row mb-0 employee-detail-list">
           <dt class="col-sm-4 text-muted">Employee ID</dt><dd class="col-sm-8">{{ intern.id }}</dd>
           <dt class="col-sm-4 text-muted">Employee Name</dt><dd class="col-sm-8">{{ intern.name }}</dd>
           <dt class="col-sm-4 text-muted">Email</dt><dd class="col-sm-8">{{ intern.email }}</dd>
           <dt class="col-sm-4 text-muted">Phone Number</dt><dd class="col-sm-8">{{ intern.phone }}</dd>
           <dt class="col-sm-4 text-muted">Department</dt><dd class="col-sm-8">{{ intern.department }}</dd>
           <dt class="col-sm-4 text-muted">Start Date</dt><dd class="col-sm-8">{{ intern.joining_date }}</dd>
+          {% if intern.employment_status == 'Inactive' %}<dt class="col-sm-4 text-muted">End Date</dt><dd class="col-sm-8">{{ intern.end_date or 'Not set' }}</dd>{% endif %}
           <dt class="col-sm-4 text-muted">Status</dt><dd class="col-sm-8"><span class="badge {{ 'status-active' if intern.employment_status == 'Active' else 'status-past' }}">{{ intern.employment_status }}</span></dd>
         </dl>
       </div>
@@ -36,11 +37,11 @@
   <div class="col-lg-5">
     <section class="card h-100">
       <div class="card-body p-4">
-        <span class="eyebrow">Task summary</span>
+        <span class="eyebrow">Project summary</span>
         <div class="row g-3 mt-1">
-          <div class="col-6"><div class="metric-card"><strong>{{ intern.total_tasks }}</strong><span>Total Tasks</span></div></div>
-          <div class="col-6"><div class="metric-card"><strong>{{ intern.completed_tasks }}</strong><span>Completed Tasks</span></div></div>
-          <div class="col-6"><div class="metric-card"><strong>{{ pending_tasks }}</strong><span>Pending Tasks</span></div></div>
+          <div class="col-6"><div class="metric-card"><strong>{{ intern.total_tasks }}</strong><span>Total Projects</span></div></div>
+          <div class="col-6"><div class="metric-card"><strong>{{ intern.completed_tasks }}</strong><span>Completed Projects</span></div></div>
+          <div class="col-6"><div class="metric-card"><strong>{{ pending_tasks }}</strong><span>Pending Projects</span></div></div>
           <div class="col-6"><div class="metric-card"><strong>{{ intern.progress }}%</strong><span>Progress Percentage</span></div></div>
         </div>
       </div>
@@ -49,10 +50,10 @@
 </div>
 
 <section class="card table-card">
-  <div class="card-body p-4 pb-2"><span class="eyebrow">Assigned work</span><h2 class="h5 mb-1">Assigned Task List</h2></div>
+  <div class="card-body p-4 pb-2"><span class="eyebrow">Assigned work</span><h2 class="h5 mb-1">Assigned Projects</h2></div>
   <div class="table-responsive">
     <table class="table align-middle mb-0">
-      <thead><tr><th>Task ID</th><th>Task</th><th class="department-header">Department</th><th>Deadline</th><th>Priority</th><th>Status</th><th class="text-end">View</th></tr></thead>
+      <thead><tr><th>Project ID</th><th>Project</th><th class="department-header">Department</th><th>Deadline</th><th>Priority</th><th>Status</th><th class="text-end">View</th></tr></thead>
       <tbody>
       {% for task in assigned_tasks %}
         <tr>
@@ -61,10 +62,10 @@
           <td class="deadline-cell">{{ task.deadline_display }}</td>
           <td><span class="priority-{{ task.priority|lower }}">{{ task.priority }}</span></td>
           <td><span class="status status-{{ task.view_status|lower|replace(' ', '-') }}">{{ task.view_status }}</span></td>
-          <td class="text-end"><a class="btn btn-sm btn-light" title="View task" aria-label="View task" href="{{ url_for('view_task', task_id=task.id) }}"><i class="bi bi-eye"></i></a></td>
+          <td class="text-end"><a class="btn btn-sm btn-light" title="View project" aria-label="View project" href="{{ url_for('view_task', task_id=task.id) }}"><i class="bi bi-eye"></i></a></td>
         </tr>
       {% else %}
-        <tr><td colspan="7" class="empty-state">No tasks assigned yet.</td></tr>
+        <tr><td colspan="7" class="empty-state">No projects assigned yet.</td></tr>
       {% endfor %}
       </tbody>
     </table>

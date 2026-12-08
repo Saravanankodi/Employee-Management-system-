@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Task details{% endblock %}
+{% block title %}Project details{% endblock %}
 {% block content %}
 <div class="page-heading task-detail-heading">
-  <div><span class="eyebrow">Delivery pipeline</span><h1>Task details</h1><p class="text-muted">Review the complete assignment and ownership information.</p></div>
+  <div><span class="eyebrow">Delivery pipeline</span><h1>Project details</h1><p class="text-muted">Review the complete project and ownership information.</p></div>
   <a class="history-back-button btn btn-outline-secondary" href="#"><i class="bi bi-arrow-left"></i> Back</a>
 </div>
 
 <section class="card detail-card task-detail-overview mb-4"><div class="card-body p-4 p-lg-5">
   <div class="d-flex justify-content-between align-items-start gap-3 mb-4 task-detail-summary-header">
     <div class="task-detail-summary-copy">
-      <span class="eyebrow">{{ task.task_type }}</span>
+      <span class="eyebrow">{{ 'Team Project' if task.task_type == 'Team Work' else 'Individual Project' }}</span>
       <h2 class="mb-2">{{ task.title }}</h2>
       <p class="text-muted mb-0">{{ task.description or 'No description provided.' }}</p>
     </div>
@@ -17,7 +17,7 @@
       <span class="status status-{{ task.view_status|lower|replace(' ', '-') }}">{{ task.view_status }}</span>
       {% if current_user.role == 'intern' %}
       <form method="post" action="{{ url_for('update_intern_task_status', task_id=task.id) }}" class="d-flex align-items-center gap-2 task-detail-status-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <select class="form-select form-select-sm" name="status" aria-label="Update task status">
+        <select class="form-select form-select-sm" name="status" aria-label="Update project status">
           {% for status in ['Start', 'In Progress', 'Completed', 'Not Completed'] %}
           <option value="{{ status }}" {{ 'selected' if task.view_status == status else '' }}>{{ status }}</option>
           {% endfor %}
@@ -33,7 +33,7 @@
   </div>
 
   <div class="task-detail-meta">
-    <div><small class="text-muted d-block">Task ID</small><strong>{{ task.id }}</strong></div>
+    <div><small class="text-muted d-block">Project ID</small><strong>{{ task.id }}</strong></div>
     <div><small class="text-muted d-block">Department</small><strong>{{ task.department or 'Not set' }}</strong></div>
     <div><small class="text-muted d-block">Priority</small><span class="priority-{{ task.priority|lower }}">{{ task.priority }}</span></div>
     <div><small class="text-muted d-block">Start Date</small><strong>{{ task.start_date or 'Not set' }}</strong></div>
@@ -42,7 +42,7 @@
 
 </div></section>
 
-<section class="card table-card"><div class="card-body p-0"><div class="p-4 pb-2"><h2 class="h5 mb-1">Assigned employees</h2><p class="text-muted small mb-0">Employee details associated with this task.</p></div><div class="table-scroll"><table class="table align-middle mb-0"><thead><tr><th>Employee ID</th><th>Employee Name</th><th class="department-header">Department</th><th>Start date</th><th>Status</th></tr></thead><tbody>
+<section class="card table-card"><div class="card-body p-0"><div class="p-4 pb-2"><h2 class="h5 mb-1">Assigned employees</h2><p class="text-muted small mb-0">Employees assigned to this project.</p></div><div class="table-scroll"><table class="table align-middle mb-0"><thead><tr><th>Employee ID</th><th>Employee Name</th><th class="department-header">Department</th><th>Start date</th><th>Status</th></tr></thead><tbody>
 {% for intern in assigned_interns %}<tr><td>{{ intern.id }}</td><td><strong>{{ intern.name }}</strong></td><td>{{ intern.department }}</td><td>{{ intern.joining_date }}</td><td><span class="badge {{ 'status-active' if intern.employment_status == 'Active' else 'status-past' }}">{{ intern.employment_status }}</span></td></tr>{% else %}<tr><td colspan="5" class="empty-state">No assigned employee details available.</td></tr>{% endfor %}
 </tbody></table></div></div></section>
 
@@ -66,7 +66,7 @@
       <input class="form-control intern-file-input" type="file" name="employee_file" required>
       <button class="btn btn-primary intern-upload-btn" type="submit"><i class="bi bi-upload"></i> Submit files to Admin</button>
     </form>
-    <div class="form-text">Choose a file and submit it to the Admin for this task.</div>
+    <div class="form-text">Choose a file and submit it to the Admin for this project.</div>
   </div>
   {% endif %}
   {% if current_user.role == 'mentor' and task.created_by_role|default('admin') == 'admin' and not task.parent_task_id %}
@@ -74,12 +74,12 @@
     <form method="post" action="{{ url_for('collect_and_submit_files', task_id=task.id) }}" class="intern-file-upload-form d-flex align-items-center gap-2 flex-wrap"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-primary intern-upload-btn" type="submit"><i class="bi bi-upload"></i> Upload files to Admin</button>
     </form>
-    <div class="form-text">Click once to send all available employee files for this task and its  subtasks to Admin individually. No ZIP is created.</div>
+    <div class="form-text">Click once to send all available employee files for this project and its subtasks to Admin individually. No ZIP is created.</div>
   </div>
   {% endif %}
   <div class="table-scroll intern-files-table-scroll">
     <table class="table align-middle mb-0">
-      <thead><tr><th>FILE NAME</th><th>EMPLOYEE</th><th>TASK</th><th>UPLOADED</th><th class="text-center">ACTIONS</th></tr></thead>
+      <thead><tr><th>FILE NAME</th><th>EMPLOYEE</th><th>PROJECT</th><th>UPLOADED</th><th class="text-center">ACTIONS</th></tr></thead>
       <tbody>
       {% for file in intern_files %}
         <tr>

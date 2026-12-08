@@ -9,11 +9,11 @@
     <div class="card users-create-card"><div class="card-body p-4">
       <span class="eyebrow">Create account</span><h3 class="mt-2 mb-4">New user</h3>
       <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="mb-3"><label class="form-label">Username</label><input class="form-control" name="username" placeholder="e.g. arun123" required></div>
-        <div class="mb-3"><label class="form-label">Email</label><input class="form-control" type="email" name="email" placeholder="user@example.com" required></div>
-        <div class="mb-3"><label class="form-label">Password</label><input class="form-control" type="password" name="password" minlength="6" placeholder="At least 6 characters" required></div>
-        <div class="mb-3"><label class="form-label">Role</label><select class="form-select" id="createRole" name="role" onchange="showProfile('createRole','createProfileWrap','createProfile')" required><option value="">Select role</option><option value="admin">Admin</option><option value="employee">Employee</option></select></div>
-        <div class="mb-3 d-none" id="createProfileWrap"><label class="form-label" id="createProfileLabel">Employee profile</label><select class="form-select" name="profile_id" id="createProfile"><option value="">Select employee</option>{% for intern in interns %}<option class="employee-option" value="{{ intern.id }}">{{ intern.name }} ({{ intern.id }})</option>{% endfor %}</select></div>
+        <div class="mb-3"><label class="form-label" for="createRole">Role</label><select class="form-select" id="createRole" name="role" onchange="showProfile()" required><option value="">Select role</option><option value="admin">Admin</option><option value="employee">Employee</option></select></div>
+        <div class="mb-3 d-none" id="createProfileWrap"><label class="form-label" for="createProfile">Employee profile</label><select class="form-select" name="profile_id" id="createProfile" onchange="fillEmployeeLogin()"><option value="">Select employee</option>{% for intern in employee_profiles %}<option class="employee-option" value="{{ intern.id }}" data-name="{{ intern.name }}" data-email="{{ intern.email }}">{{ intern.name }} ({{ intern.id }})</option>{% endfor %}</select></div>
+        <div class="mb-3"><label class="form-label" for="createUsername">Username</label><input class="form-control" id="createUsername" name="username" placeholder="Select an employee profile" required></div>
+        <div class="mb-3"><label class="form-label" for="createEmail">Email</label><input class="form-control" id="createEmail" type="email" name="email" placeholder="Select an employee profile" required></div>
+        <div class="mb-3"><label class="form-label" for="createPassword">Password</label><input class="form-control" id="createPassword" type="password" name="password" minlength="6" placeholder="At least 6 characters" required></div>
         <button class="btn btn-primary w-100" type="submit"><i class="bi bi-person-plus"></i> Create account</button>
       </form>
     </div></div>
@@ -27,19 +27,48 @@
 </div>
 
 <script>
-function showProfile(roleId, wrapId, selectId) {
-  const role = document.getElementById(roleId).value;
-  const wrap = document.getElementById(wrapId);
-  const select = document.getElementById(selectId);
-  const label = document.getElementById('createProfileLabel');
+function showProfile() {
+  const role = document.getElementById('createRole').value;
+  const wrap = document.getElementById('createProfileWrap');
+  const select = document.getElementById('createProfile');
+  const username = document.getElementById('createUsername');
+  const email = document.getElementById('createEmail');
   const needsProfile = role === 'employee';
   wrap.classList.toggle('d-none', !needsProfile);
   select.required = needsProfile;
-  if (label) label.textContent = 'Employee profile';
+  username.readOnly = needsProfile;
+  email.readOnly = needsProfile;
   [...select.options].forEach(o => {
     if (o.value) o.hidden = !o.classList.contains('employee-option');
   });
-  if (!needsProfile) select.value = '';
+  if (!needsProfile) {
+    select.value = '';
+    username.value = '';
+    email.value = '';
+    username.placeholder = 'e.g. arun123';
+    email.placeholder = 'user@example.com';
+  } else {
+    username.placeholder = 'Generated from employee name and ID';
+    email.placeholder = 'Filled from employee profile';
+    fillEmployeeLogin();
+  }
+}
+
+function fillEmployeeLogin() {
+  const select = document.getElementById('createProfile');
+  const option = select.options[select.selectedIndex];
+  const username = document.getElementById('createUsername');
+  const email = document.getElementById('createEmail');
+  if (!option || !option.value) {
+    username.value = '';
+    email.value = '';
+    return;
+  }
+  const namePart = (option.dataset.name || '').trim().toLowerCase().replace(/\s+/g, '');
+  const employeeId = option.value.toUpperCase();
+  const accountCode = employeeId.startsWith('DFE') ? employeeId.slice(0, 2) + employeeId.slice(3) : employeeId;
+  username.value = `${namePart}@${accountCode}`;
+  email.value = option.dataset.email || '';
 }
 </script>
 

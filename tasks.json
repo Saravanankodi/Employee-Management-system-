@@ -35,7 +35,20 @@
         "intern_name": "subash",
         "uploaded_at": "2026-12-03T13:21:51+05:30",
         "sent_to_admin": true
+      },
+      {
+        "filename": "78844.png",
+        "stored_name": "DFPY01_DFE002_dc84d8bf1c0a_78844.png",
+        "id": "7b03e3f5c63641078159ea22505bda63",
+        "task_id": "DFPY01",
+        "intern_id": "DFE002",
+        "intern_name": "subash",
+        "uploaded_at": "2026-12-08T10:29:35+05:30",
+        "sent_to_admin": true
       }
-    ]
+    ],
+    "employee_statuses": {
+      "DFE002": "Completed"
+    }
   }
 ]

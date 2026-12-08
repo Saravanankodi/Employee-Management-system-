@@ -1,4 +1,11 @@
 {
   "css.validate": false,
-  "html.validate.styles": false
+  "html.validate.styles": false,
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.venv": true,
+    "**/legacy": true,
+    "**/interns.json": true,
+    "**/mentors.json": true
+  }
 }

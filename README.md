@@ -6,12 +6,12 @@ A Flask web application for managing employees and their work through two roles:
 
 ### Admin
 - Manage employee profiles, departments, and login accounts.
-- Assign individual or team tasks and set deadlines, priority, and status.
-- Review task progress, employee submissions, and progress reports.
+- Assign individual or team projects to active employees across departments.
+- Review project progress, employee submissions, and progress reports.
 
 ### Employee
-- View their profile, assigned tasks, deadlines, and progress.
-- Update task status and submit files directly to the Admin.
+- View their profile, assigned projects, deadlines, and progress.
+- Update project status and submit files directly to the Admin.
 - Receive notifications about assigned work and submissions.
 
 ## Run locally

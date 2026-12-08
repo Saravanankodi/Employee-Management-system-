@@ -4,7 +4,7 @@
     "username": "desflyer",
     "password": "pbkdf2_sha256$0a74f13dea09e1fe618dfe5e308a3ca7$7113e84592494d790ca9aa78282c1e28a34d49768251098071b39413b4dae577",
     "role": "admin",
-    "email": "admin@internshiptracker.local"
+    "email": "admin@employeetracker.local"
   },
   {
     "id": "19adca760a",
