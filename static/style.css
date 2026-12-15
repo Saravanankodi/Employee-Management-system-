@@ -2552,11 +2552,9 @@ body .eyebrow {
   vertical-align: middle !important;
 }
 
-/* Allocation table desktop heading scale; mobile uses the compact table scale. */
-@media (min-width: 601px) {
-  .allocation-table-wrap .allocation-table thead th { font-size: .88rem !important; }
-  .tasks-page .allocation-table thead th { font-size: .88rem !important; }
-}
+/* Allocation table headings keep the same scale on desktop and mobile. */
+.allocation-table-wrap .allocation-table thead th,
+.tasks-page .allocation-table thead th { font-size: .88rem !important; }
 
 /* Tasks page: keep the tables visually consistent with the dashboard and aligned across all columns. */
 .tasks-page .allocation-table-wrap { overflow-x: hidden !important; }
@@ -3970,7 +3968,7 @@ body.login-page [role="dialog"] {
     margin-top: 14px !important;
     padding: 10px 12px;
     font-size: .82rem;
-    line-height: 1.4;
+    line-height: 1.35;
   }
 
   /* Any dialog remains an overlay and never participates in page layout. */
@@ -5192,12 +5190,10 @@ body .tasks-page .allocation-table-wrap .allocation-table td:nth-child(5) {
   text-align: left !important;
   padding-left: 22px !important;
 }
-/* Keep the larger task table data scale on tablet and desktop. */
-@media (min-width: 601px) {
-  body .tasks-page .allocation-table tbody td,
-  body .tasks-page .allocation-table tbody td :not(i):not(svg) {
-    font-size: 15px !important;
-  }
+/* Keep task table data typography consistent at every viewport width. */
+body .tasks-page .allocation-table tbody td,
+body .tasks-page .allocation-table tbody td :not(i):not(svg) {
+  font-size: 15px !important;
 }
 /* Task action icons: match the supplied light square buttons and generous gaps. */
 body .tasks-page .allocation-table-wrap .allocation-table td.task-actions {
@@ -5328,13 +5324,11 @@ body .tasks-page .allocation-table-wrap .allocation-table td.task-actions .task-
   body .tasks-page .allocation-table-wrap .allocation-table td.task-actions .task-action-buttons { gap: 4px !important; }
   body .tasks-page .allocation-table-wrap .allocation-table td.task-actions .task-action-buttons .btn { width: 32px !important; min-width: 32px !important; height: 36px !important; min-height: 36px !important; }
 }
-/* Preserve the shared desktop/tablet table type size. */
-@media (min-width: 601px) {
-  body .consistent-data-table tbody td,
-  body .consistent-data-table tbody td :not(i):not(svg),
-  body table tbody td,
-  body table tbody td :not(i):not(svg) { font-size: 15px !important; }
-}
+/* Share the desktop table type scale across all viewport widths. */
+body .consistent-data-table tbody td,
+body .consistent-data-table tbody td :not(i):not(svg),
+body table tbody td,
+body table tbody td :not(i):not(svg) { font-size: 15px !important; }
 /* Shared action dimensions for Tasks and Mentors, including their Delete buttons. */
 body .directory-actions .btn,
 body .tasks-page .allocation-table-wrap .allocation-table .task-action-buttons .btn {
@@ -5599,7 +5593,6 @@ body .mentor-filter-row .btn:not(.btn-sm):not(.icon-action):not(.notification-bu
     border: 0 !important;
     border-bottom: 1px solid #edf0f2 !important;
     color: var(--ink);
-    font-size: .82rem !important;
     line-height: 1.4;
     text-align: left !important;
     white-space: normal !important;
@@ -5892,7 +5885,6 @@ body .mentor-filter-row .btn:not(.btn-sm):not(.icon-action):not(.notification-bu
     grid-template-columns: minmax(76px, 30%) minmax(0, 1fr);
     gap: 6px;
     padding: 7px 1px !important;
-    font-size: .78rem !important;
   }
 
   .mobile-card-table tbody td::before {
@@ -5983,14 +5975,7 @@ body .mentor-filter-row .btn:not(.btn-sm):not(.icon-action):not(.notification-bu
     line-height: 1.25 !important;
   }
 
-  body .mobile-card-table tbody td,
-  body .mobile-card-table tbody td :not(i):not(svg) {
-    font-size: .9rem !important;
-    line-height: 1.35 !important;
-  }
-
   body .mobile-card-table tbody td::before {
-    font-size: .72rem !important;
     line-height: 1.3 !important;
     letter-spacing: .045em !important;
     font-weight: 700 !important;
@@ -6008,9 +5993,6 @@ body .mentor-filter-row .btn:not(.btn-sm):not(.icon-action):not(.notification-bu
     grid-template-columns: minmax(84px, 31%) minmax(0, 1fr);
   }
 
-  body .mobile-card-table tbody td::before {
-    font-size: .68rem !important;
-  }
 }
 
 /* On small screens, keep data tables as tables and scroll them inside their
@@ -6096,17 +6078,7 @@ body .mentor-filter-row .btn:not(.btn-sm):not(.icon-action):not(.notification-bu
     padding-top: 10px !important;
     padding-bottom: 10px !important;
     background: #f7f9fb !important;
-    color: var(--muted) !important;
-    font-size: .82rem !important;
-    line-height: 1.3 !important;
-    letter-spacing: .04em !important;
     white-space: nowrap !important;
-  }
-
-  body table.mobile-card-table > tbody > tr > td,
-  body table.mobile-card-table > tbody > tr > td :not(i):not(svg) {
-    font-size: .9rem !important;
-    line-height: 1.35 !important;
   }
 
   body table.mobile-card-table > tbody > tr > td::before {
@@ -6670,17 +6642,6 @@ body.employee-page .employee-detail-list > dd {
     font-size: .8rem !important;
   }
 
-  body table.mobile-card-table > thead > tr > th {
-    min-width: 88px !important;
-    padding: 8px 9px !important;
-    font-size: .74rem !important;
-  }
-  body table.mobile-card-table > tbody > tr > td,
-  body table.mobile-card-table > tbody > tr > td :not(i):not(svg) {
-    padding: 8px 9px !important;
-    font-size: .8rem !important;
-    line-height: 1.35 !important;
-  }
   body table.mobile-card-table :is(.table-actions, .directory-actions) .btn,
   body table.mobile-card-table .user-action-icon {
     width: 36px !important;
@@ -6698,6 +6659,34 @@ body.employee-page .employee-detail-list > dd {
   body table.mobile-card-table > tbody > tr > td:nth-child(n),
   body table.mobile-card-table > thead > tr > th:nth-child(n) {
     padding: 6px 8px !important;
+  }
+  body .table.mobile-card-table > thead > tr > th {
+    min-width: 88px !important;
+    padding: 6px 8px !important;
+    font-size: 14px !important;
+    line-height: 1.2 !important;
+    font-weight: 600 !important;
+  }
+  body .table.mobile-card-table > tbody > tr > td:not(.table-actions),
+  body .table.mobile-card-table > tbody > tr > td:not(.table-actions) :not(i):not(svg) {
+    padding: 6px 8px !important;
+    font-size: 13px !important;
+    line-height: 1.3 !important;
+  }
+  body .tasks-page .allocation-table.mobile-card-table > thead > tr > th,
+  body .allocation-table-wrap .allocation-table.mobile-card-table > thead > tr > th {
+    font-size: 14px !important;
+  }
+  body .allocation-table-wrap .allocation-table.mobile-card-table tbody > tr > td:not(.table-actions):nth-child(n) {
+    padding: 6px 8px !important;
+  }
+  body .tasks-page .allocation-table-wrap .allocation-table.mobile-card-table tbody > tr > td:not(.table-actions):nth-child(n) {
+    padding: 6px 8px !important;
+  }
+  body .tasks-page .allocation-table.mobile-card-table > tbody > tr > td:not(.table-actions),
+  body .tasks-page .allocation-table.mobile-card-table > tbody > tr > td:not(.table-actions) :not(i):not(svg) {
+    font-size: 13px !important;
+    line-height: 1.3 !important;
   }
   body .table :is(.table-actions, .directory-actions, .text-end) .btn i,
   body .table .user-action-icon i,
